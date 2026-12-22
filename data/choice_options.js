@@ -52,5 +52,19 @@ window.KT_WEAPON_PROFILES = {
       "severe",
       "poison"
     ]
+  },
+  "spectre-sniper-overwatch": {
+    name: "守望狙擊",
+    en: "Sniper Overwatch",
+    type: "遠程",
+    atk: "4",
+    hit: "3+",
+    dmg: "3/3",
+    rules: [
+      ["devastating", "毀滅 2", "Devastating 2"],
+      "heavy-dash",
+      "saturate",
+      "silent"
+    ]
   }
 };

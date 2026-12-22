@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.13.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.14.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -33,6 +33,19 @@ const APP_SHELL = [
   "./data/hearthkyn_salvagers.js",
   "./data/legion_of_the_damned.js",
   "./data/nobz_mob.js",
+  "./data/spectre_squad.js",
+  "./assets/spectre_squad/veteran-sergeant.webp",
+  "./assets/spectre_squad/field-medicae.webp",
+  "./assets/spectre_squad/grenadier.webp",
+  "./assets/spectre_squad/guide.webp",
+  "./assets/spectre_squad/gunner.webp",
+  "./assets/spectre_squad/heavy-gunner.webp",
+  "./assets/spectre_squad/loader.webp",
+  "./assets/spectre_squad/sharpshooter.webp",
+  "./assets/spectre_squad/stub-gunner.webp",
+  "./assets/spectre_squad/trooper.webp",
+  "./assets/spectre_squad/vox-operator.webp",
+  "./assets/spectre_squad/vox-relay-beacon.webp",
   "./assets/nobz_mob/killa-boss.webp",
   "./assets/nobz_mob/boss-nob.webp",
   "./assets/nobz_mob/dakka-boss.webp",
