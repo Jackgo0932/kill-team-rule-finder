@@ -352,3 +352,24 @@ check('global rules list each shared op once while keeping team rules per team',
  assert.deepEqual(kinds,['Tac Ops','Crit Ops','陣營規則','陣營規則']);
  assert.equal(mock.S.team,'b');
 });
+
+check('Approved Ops 2026 map schematics are complete and in bounds',()=>{
+ const sandbox={window:{}};vm.createContext(sandbox);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data/ops_maps.js'),'utf8'),sandbox);
+ const zones=JSON.parse(JSON.stringify(sandbox.window.KT_OPS_MAPS));
+ assert.deepEqual(zones.map(z=>z.id),['armageddon','volkus','tomb-world','hivesprawl']);
+ vm.runInContext('const esc=String;'+functionSource('opsMapSvg'),sandbox);
+ const counts={armageddon:15,volkus:14,'tomb-world':7,hivesprawl:15};
+ for(const z of zones){
+  assert.equal(z.maps.length,6,z.id);
+  z.maps.forEach((m,i)=>{
+   assert.equal(m.obj.length,3,z.id+(i+1));
+   assert.equal(m.pieces.length,counts[z.id],z.id+(i+1));
+   for(const [name,x,y] of m.pieces){assert.ok(z.shapes[name],name);assert.ok(x>=0&&x<=z.w&&y>=0&&y<=z.h,z.id+(i+1)+name)}
+   for(const [x,y] of m.obj)assert.ok(x>0&&x<z.w&&y>0&&y<z.h);
+   assert.doesNotMatch(sandbox.opsMapSvg(z,i),/NaN|undefined/);
+  });
+ }
+ assert.ok(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').includes('data/ops_maps.js'));
+ assert.ok(fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8').includes('./data/ops_maps.js'));
+});
