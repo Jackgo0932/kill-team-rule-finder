@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.10.59-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.10.60-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -30,6 +30,7 @@ const APP_SHELL = [
   "./data/raveners.js",
   "./data/xv26.js",
   "./data/goremongers.js",
+  "./data/hearthkyn_salvagers.js",
   "./assets/goremongers/blood-herald.webp",
   "./assets/goremongers/bloodtaker.webp",
   "./assets/goremongers/impaler.webp",
@@ -117,6 +118,27 @@ const APP_SHELL = [
   "./assets/kasrkin/sharpshooter.webp",
   "./assets/kasrkin/trooper.webp",
   "./assets/kasrkin/vox-trooper.webp",
+  "./assets/hearthkyn/dozr.webp",
+  "./assets/hearthkyn/field-medic.webp",
+  "./assets/hearthkyn/grenadier.webp",
+  "./assets/hearthkyn/gunner.webp",
+  "./assets/hearthkyn/jump-pack-warrior.webp",
+  "./assets/hearthkyn/kinlynk.webp",
+  "./assets/hearthkyn/kognitaar.webp",
+  "./assets/hearthkyn/lokatr.webp",
+  "./assets/hearthkyn/lugger.webp",
+  "./assets/hearthkyn/theyn.webp",
+  "./assets/hearthkyn/warrior.webp",
+  "./assets/legionary/anointed.webp",
+  "./assets/legionary/aspiring-champion.webp",
+  "./assets/legionary/balefire-acolyte.webp",
+  "./assets/legionary/butcher.webp",
+  "./assets/legionary/chosen.webp",
+  "./assets/legionary/gunner.webp",
+  "./assets/legionary/heavy-gunner.webp",
+  "./assets/legionary/icon-bearer.webp",
+  "./assets/legionary/shrivetalon.webp",
+  "./assets/legionary/warrior.webp",
 ];
 
 self.addEventListener("install", event => {
