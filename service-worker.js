@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.12.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.13.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -32,6 +32,17 @@ const APP_SHELL = [
   "./data/goremongers.js",
   "./data/hearthkyn_salvagers.js",
   "./data/legion_of_the_damned.js",
+  "./data/nobz_mob.js",
+  "./assets/nobz_mob/killa-boss.webp",
+  "./assets/nobz_mob/boss-nob.webp",
+  "./assets/nobz_mob/dakka-boss.webp",
+  "./assets/nobz_mob/hacka-boss.webp",
+  "./assets/nobz_mob/klaw-boss.webp",
+  "./assets/nobz_mob/klobber-boss.webp",
+  "./assets/nobz_mob/skorcha-boss.webp",
+  "./assets/nobz_mob/bomb-grot.webp",
+  "./assets/nobz_mob/gun-grot.webp",
+  "./assets/nobz_mob/knife-grot.webp",
   "./assets/legion_of_the_damned/sergeant.webp",
   "./assets/legion_of_the_damned/gunner.webp",
   "./assets/legion_of_the_damned/ancient.webp",

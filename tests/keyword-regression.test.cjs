@@ -524,4 +524,62 @@ check('every weapon rule on every operative card can be displayed',()=>{
  assert.deepEqual(hidden,[]);
 });
 
+check('Nobz Mob is registered, complete and matches the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.ok(index.includes('<option value="nobz">強蠻人暴群</option>'));
+ assert.ok(code.includes('nobz: window.KT_NOBZ_MOB')&&code.includes('"nobz":["seek","security"]'));
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/nobz_mob.js'),'utf8'),sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_NOBZ_MOB));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length],[2,4,4,4]);
+ const stats=Object.fromEntries(t.operatives.map(o=>[o.id,o.stats.match(/\d+/g).join(' ')+' x'+o.weapons.length]));
+ assert.deepEqual(stats,{'killa-boss':'3 6 5 16 x8','boss-nob':'3 6 5 15 x5','dakka-boss':'3 6 5 15 x4','hacka-boss':'3 6 5 15 x2','klaw-boss':'3 6 5 15 x1','klobber-boss':'3 6 5 15 x4','skorcha-boss':'3 6 5 15 x6','bomb-grot':'2 6 5 5 x3','gun-grot':'2 6 5 5 x3','knife-grot':'2 6 5 5 x2'});
+ assert.match(t.ploys.find(x=>x[0]==='up-for-a-scrap')[3],/可見且位於其 2" 內/);
+ for(const o of t.operatives)assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+});
+
+check('Nobz Mob roster limits and weapon options are enforced',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/nobz_mob.js'),'utf8'),sandbox);
+ const box={ops:sandbox.window.KT_NOBZ_MOB.operatives};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "nobz"}function rosterOps(){return ops}'
+  +['rosterRule','selectedCount','rosterError','wkOptions'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const base=['killa-boss','bomb-grot','gun-grot','knife-grot'],nob=n=>Array(n).fill('boss-nob');
+ assert.equal(err([...base,...nob(4)]),'');
+ assert.equal(err([...base,'dakka-boss','hacka-boss','klaw-boss','klobber-boss']),'');
+ assert.notEqual(err([...base,'dakka-boss','dakka-boss',...nob(2)]),'');
+ assert.notEqual(err([...base,...nob(3)]),'');
+ assert.notEqual(err(['killa-boss','bomb-grot','gun-grot','gun-grot',...nob(4)]),'');
+ const picks=id=>JSON.parse(vm.runInContext(`JSON.stringify((wkOptions("my",ops.find(o=>o.id==="${id}"))||[]).map(o=>[o.label,[...new Set(o.indices.map(i=>ops.find(x=>x.id==="${id}").weapons[i][0].split("（")[0]))].sort()]))`,box));
+ // each option's label must name exactly the weapons it equips
+ for(const [id,n] of [['killa-boss',5],['boss-nob',4],['klobber-boss',2]]){
+  assert.equal(picks(id).length,n,id);
+  for(const [label,names] of picks(id))assert.deepEqual(label.split('＋').sort(),names,id);
+ }
+ assert.deepEqual(picks('skorcha-boss'),[]);
+});
+
+check('Nobz Mob Kustom rule is required only when a Boss Nob carries a kustom choppa',()=>{
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/nobz_mob.js'),'utf8'),sandbox);
+ const box={ops:sandbox.window.KT_NOBZ_MOB.operatives};vm.createContext(box);
+ vm.runInContext(code.match(/const NOBZ_KUSTOM_RULES=.*\r?\nconst NOBZ_KUSTOM_WEAPON=.*/)[0]
+  +';var T="nobz",W,battleDraft;function render(){}function rosterTeam(){return T}function rosterOps(){return ops}function battleWeaponSelection(s,i){return W[i]}'
+  +['nobzKustomNeeded','nobzKustomError','chooseNobzKustom'].map(n=>functionSource(n)).join('\n'),box);
+ const run=src=>vm.runInContext(src,box);
+ run('battleDraft={my:["killa-boss","boss-nob"],enemy:[],step:4};W=[[4,6],[2,4]]');
+ assert.equal(run('nobzKustomError("my")'),'','klaw only: nothing to choose');
+ run('W=[[4,6],[2,3]]');
+ assert.notEqual(run('nobzKustomError("my")'),'');
+ run('chooseNobzKustom("my","shock")');assert.notEqual(run('nobzKustomError("my")'),'','only the three official rules');
+ run('chooseNobzKustom("my","rending")');assert.equal(run('nobzKustomError("my")'),'');
+ run('T="wk"');assert.equal(run('nobzKustomNeeded("my")'),false,'Wrecka Krew shares the boss-nob id');
+ assert.match(functionSource('finishBattleSetup'),/nobzKustomError\(side\)/);
+});
+
+check('match operative cards resolve weapon rules through their own team',()=>{
+ const fn=functionSource('showRosterSide');
+ assert.match(fn,/S\.team=teamId/);
+ assert.match(fn,/finally\{S\.team=referenceTeam\}/);
+});
+
 console.log(`\n${count} keyword regression checks passed`);
