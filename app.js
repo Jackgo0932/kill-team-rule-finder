@@ -692,6 +692,9 @@ function opsTerrainCard(z){
   const id="ao:terrain:"+z.id;
   return `<div class="card">${star(id)}<h3>${esc(z.zh)}地形規則</h3><div class="meta">${esc(z.en)} · Terrain Rules</div><div class="body">${z.terrain.map(([code,zh,en,rules])=>`<div class="ops-terrain"><b>${code?esc(code)+"　":""}${esc(zh)}</b> <span class="meta">${esc(en)}</span><ul>${rules.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}<div class="rule-supplement">天花板、封閉、不重要、暴露等類型的說明，請見「核心規則」或搜尋「地形類型」。</div></div></div>`;
 }
+function critOpContent(x){
+  return `<h3>${esc(x[2])} <span class="meta">${esc(x[1])}</span></h3><div class="meta">Crit Op${x[3]!=="—"?" · "+esc(x[3]):""}</div><div class="body"><b>規則／行動：</b>${esc(x[4])}<br><br><b>得分：</b>${esc(x[5])}</div>`;
+}
 function showOpsMap(button,index){
   const card=button.closest(".ops-map-card"),z=OPS_MAPS.find(x=>x.id===card?.dataset.opsZone);
   if(!z)return;
@@ -721,7 +724,7 @@ function items(){
     OPS_MAPS.filter(z=>z.terrain).forEach(z=>a.push({kind:"地圖",id:"ao:terrain:"+z.id,s:[z.zh,z.en,"地形規則",...z.terrain.flat(2)],html:opsTerrainCard(z)}));
     OPS_MAPS.forEach(z=>a.push({kind:"地圖",id:"ao:map:"+z.id,s:[z.zh,z.en,...z.legend.map(x=>x[1])],html:`<div class="card ops-map-card" data-ops-zone="${esc(z.id)}">${star("ao:map:"+z.id)}<h3>${esc(z.zh)} <span class="meta">${esc(z.en)}</span></h3><div class="meta">Approved Ops 2026 · ${z.maps.length} 張配置</div><div class="ops-map-tabs" role="group" aria-label="選擇地圖">${z.maps.map((_,i)=>`<button type="button" class="${i?"":"on"}" aria-pressed="${!i}" onclick="showOpsMap(this,${i})">地圖 ${i+1}</button>`).join("")}</div><div class="ops-map-view">${opsMapView(z,0)}</div></div>`}));
   }
-  CRIT_OPS.forEach(x=>a.push({kind:"Crit Ops",id:"co:"+x[0],s:x,html:`<div class="card">${star("co:"+x[0])}<h3>${esc(x[2])} <span class="meta">${esc(x[1])}</span></h3><div class="meta">Crit Op${x[3]!=="—"?" · "+esc(x[3]):""}</div><div class="body"><b>規則／行動：</b>${esc(x[4])}<br><br><b>得分：</b>${esc(x[5])}</div></div>`}));
+  CRIT_OPS.forEach(x=>a.push({kind:"Crit Ops",id:"co:"+x[0],s:x,html:`<div class="card">${star("co:"+x[0])}${critOpContent(x)}</div>`}));
   if(KILL_OP){
     const rows=KILL_OP.table.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
     a.push({kind:"Kill Op",id:"ko:kill-op",s:KILL_OP,html:`<div class="card">${star("ko:kill-op")}<h3>${esc(KILL_OP.zh)} <span class="meta">${esc(KILL_OP.title)}</span></h3><div class="body">${esc(KILL_OP.body)}<div class="kill-table-wrap"><table class="kill-table"><thead><tr><th>敵方起始特工</th><th>等級 1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div><div class="rule-supplement"><b>規則補充</b><br>${esc(KILL_OP.note)}</div></div></div>`});
@@ -967,9 +970,76 @@ function matchEquipmentSide(side){
   return `<section class="match-equipment-side" data-side="${side}"><h3>${trackerSideName(side)} · ${esc(t?.name||"")}</h3><small>已選 ${bucket.length} 件裝備</small><div class="match-equipment-items">${items||'<div class="match-equipment-empty">尚未選擇裝備</div>'}</div></section>`;
 }
 function setMatchTab(tab){
-  if(!["roster","log","equipment","public"].includes(tab))return;
+  if(!["roster","mission","log","equipment","public"].includes(tab))return;
   S.matchTab=tab;
   renderMatchHub();
+}
+
+// Random map and Crit Op for the match. Stored apart from the tracker so a draw made before setup survives the reset.
+const MISSION_KEY="ktMatchMission";
+let matchMission=null;
+function ensureMatchMission(){
+  if(!matchMission){try{matchMission=JSON.parse(localStorage.getItem(MISSION_KEY)||"null")}catch{matchMission=null}}
+  if(!matchMission||typeof matchMission!=="object")matchMission={};
+  const m=matchMission,ids=OPS_MAPS.map(z=>z.id);
+  m.zones=(Array.isArray(m.zones)?m.zones:ids).filter(id=>ids.includes(id));
+  if(!m.zones.length)m.zones=ids;
+  m.group=[1,2,3].includes(m.group)&&APPROVED_OPS.critGroups?.[m.group-1]?m.group:0;
+  if(!OPS_MAPS.find(z=>z.id===m.zone)?.maps[m.map]){m.zone=null;m.map=null}
+  if(!CRIT_OPS.some(x=>x[0]===m.crit))m.crit=null;
+  return m;
+}
+function saveMatchMission(){localStorage.setItem(MISSION_KEY,JSON.stringify(ensureMatchMission()))}
+// A redraw never returns the current result unless it is the only choice.
+function drawOther(pool,current){
+  const rest=pool.filter(x=>x!==current),from=rest.length?rest:pool;
+  return from[Math.floor(Math.random()*from.length)];
+}
+function missionSummary(){
+  const m=ensureMatchMission(),z=OPS_MAPS.find(x=>x.id===m.zone),c=CRIT_OPS.find(x=>x[0]===m.crit);
+  return [z&&`${z.zh} 地圖 ${m.map+1}`,c&&`${c[2]}（${c[1]}）`].filter(Boolean).join(" · ");
+}
+function drawMatchMission(part){
+  const m=ensureMatchMission(),t=ensureMatchTracker();
+  const replacing=(part!=="crit"&&m.zone)||(part!=="map"&&m.crit);
+  if(!battleDraft&&replacing&&(t.tp>1||t.log.length)&&!confirm("本局已有紀錄。確定要重抽本場地圖／任務嗎？"))return;
+  if(part!=="crit"){
+    const pool=OPS_MAPS.filter(z=>m.zones.includes(z.id)).flatMap(z=>z.maps.map((_,i)=>`${z.id}:${i}`));
+    const [zone,map]=drawOther(pool,`${m.zone}:${m.map}`).split(":");
+    m.zone=zone;m.map=Number(map);
+  }
+  if(part!=="map")m.crit=drawOther(m.group?APPROVED_OPS.critGroups[m.group-1]:CRIT_OPS.map(x=>x[0]),m.crit);
+  saveMatchMission();refreshMatchMission();
+}
+function toggleMissionZone(id){
+  const m=ensureMatchMission(),next=m.zones.includes(id)?m.zones.filter(x=>x!==id):[...m.zones,id];
+  if(next.length)m.zones=next;
+  saveMatchMission();refreshMatchMission();
+}
+function setMissionGroup(value){ensureMatchMission().group=Number(value);saveMatchMission();refreshMatchMission()}
+function clearMatchMission(){
+  const m=ensureMatchMission();
+  if(!confirm("清除本場地圖與任務？"))return;
+  m.zone=m.map=m.crit=null;saveMatchMission();refreshMatchMission();
+}
+function refreshMatchMission(){
+  if(!battleDraft){renderMatchHub();return}
+  const panel=document.querySelector("#matchMission");
+  if(panel)panel.outerHTML=matchMissionPanel();
+}
+function matchMissionPanel(){
+  const m=ensureMatchMission(),z=OPS_MAPS.find(x=>x.id===m.zone),c=CRIT_OPS.find(x=>x[0]===m.crit);
+  const names=(APPROVED_OPS.critGroups||[]).map(g=>g.map(id=>CRIT_OPS.find(x=>x[0]===id)?.[2]).join("、"));
+  return `<section id="matchMission" class="match-mission">
+    <h3>本場地圖與 Crit Op</h3>
+    <div class="mission-options"><b>抽選殺戮區</b><div class="ops-map-tabs" role="group" aria-label="抽選殺戮區">${OPS_MAPS.map(x=>`<button type="button" class="${m.zones.includes(x.id)?"on":""}" aria-pressed="${m.zones.includes(x.id)}" onclick="toggleMissionZone('${x.id}')">${esc(x.zh)}</button>`).join("")}</div>
+    <label><b>抽選任務</b> <select aria-label="抽選任務範圍" onchange="setMissionGroup(this.value)"><option value="0">全部 ${CRIT_OPS.length} 張</option>${names.map((x,i)=>`<option value="${i+1}" ${m.group===i+1?"selected":""}>第 ${i+1} 組：${esc(x)}</option>`).join("")}</select></label>
+    <small>分組依官方 Tournament Companion：同組任務玩法相近，連打多場時每場換一組會更有變化。</small></div>
+    <div class="mission-actions"><button type="button" class="mission-draw" onclick="drawMatchMission('all')">🎲 ${z||c?"全部重抽":"隨機抽選地圖＋任務"}</button><button type="button" onclick="drawMatchMission('map')">只抽地圖</button><button type="button" onclick="drawMatchMission('crit')">只抽任務</button>${z||c?`<button type="button" onclick="clearMatchMission()">清除</button>`:""}</div>
+    ${z?`<div class="mission-result" data-mission="map"><h3>${esc(z.zh)} · 地圖 ${m.map+1}</h3>${opsMapView(z,m.map)}</div>`:""}
+    ${c?`<div class="mission-result" data-mission="crit">${critOpContent(c)}</div>`:""}
+    ${z||c?"":`<p class="mission-empty">尚未抽選。Crit Op 由雙方共用；Tac Op 與 Primary Op 仍由各玩家自行秘密選擇。</p>`}
+  </section>`;
 }
 
 // v2.3: battle roster is a per-match shortlist, not a substitute for official composition validation.
@@ -1839,6 +1909,7 @@ function finishBattleSetup(){
   localStorage.setItem(ROSTER_KEY,JSON.stringify(battleRoster));
   battleDraft=null;battleDraftTeams=null;battleEquipmentDraft=null;battleEquipmentOptionsDraft=null;
   S.matchTracker={tp:1,initiative:"my",sides:{my:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]},enemy:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]}},log:[]};
+  const mission=missionSummary();if(mission)trackerLog(`本場配置：${mission}`);
   saveMatchTracker();S.matchTab="roster";render();
 }
 // Equipment is chosen as part of the match setup, not on the general reference page.
@@ -2076,6 +2147,7 @@ function renderBattleSetup(){
     <div class="battle-review-grid">${battleSetupSummarySide("my")}${battleSetupSummarySide("enemy")}</div>
     <div class="battle-review-grid">${battleEquipmentReview("my")}${battleEquipmentReview("enemy")}</div>
     <div class="battle-review-grid">${chapterTacticsPicker("my")}${chapterTacticsPicker("enemy")}</div>
+    ${matchMissionPanel()}
     <p class="battle-review-note">請確認雙方特工及已設定的武器。尚未支援配置的職位會顯示預設武器資料，請自行核對合法性。</p>
     <button onclick="battleSetupBack()">返回修改</button> <button onclick="finishBattleSetup()" ${chapterTacticsError("my")||chapterTacticsError("enemy")?'disabled title="請先完成戰團戰術選擇"':''}>確認並開始對戰</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   }
@@ -2113,10 +2185,12 @@ function renderMatchHub(){
   const root=document.querySelector("#content");
   if(battleDraft){root.innerHTML=renderBattleSetup();return}
   // Match roster remains tied to its original teams; team selectors are locked while active.
-  const tabs=`<div class="match-hub-tabs"><button class="match-hub-tab ${S.matchTab==="roster"?"on":""}" onclick="setMatchTab('roster')">本場特工</button><button class="match-hub-tab ${S.matchTab==="log"?"on":""}" onclick="setMatchTab('log')">戰鬥紀錄</button><button class="match-hub-tab ${S.matchTab==="equipment"?"on":""}" onclick="setMatchTab('equipment')">雙方裝備</button><button class="match-hub-tab ${S.matchTab==="public"?"on":""}" onclick="setMatchTab('public')">公開資訊</button></div>`;
+  const tabs=`<div class="match-hub-tabs"><button class="match-hub-tab ${S.matchTab==="roster"?"on":""}" onclick="setMatchTab('roster')">本場特工</button><button class="match-hub-tab ${S.matchTab==="mission"?"on":""}" onclick="setMatchTab('mission')">地圖任務</button><button class="match-hub-tab ${S.matchTab==="log"?"on":""}" onclick="setMatchTab('log')">戰鬥紀錄</button><button class="match-hub-tab ${S.matchTab==="equipment"?"on":""}" onclick="setMatchTab('equipment')">雙方裝備</button><button class="match-hub-tab ${S.matchTab==="public"?"on":""}" onclick="setMatchTab('public')">公開資訊</button></div>`;
   let body="";
   if(S.matchTab==="roster"){
     body=battleRoster?`<div class="battle-roster-actions"><button onclick="beginBattleSetup()">重新選擇出戰特工</button></div><div class="battle-roster-grid">${showRosterSide("my")}${showRosterSide("enemy")}</div>`:`<div class="battle-setup"><h2>建立本場出戰名單</h2><p>從建立對戰開始選擇雙方小隊，再挑選本場使用的特工。敵方可以略過。</p><button onclick="beginBattleSetup()">開始設定對戰 →</button></div>`;
+  }else if(S.matchTab==="mission"){
+    body=matchMissionPanel();
   }else if(S.matchTab==="equipment"){
     body=`<div class="match-equipment-grid">${matchEquipmentSide("my")}${matchEquipmentSide("enemy")}</div>`;
   }else if(S.matchTab==="public"){
@@ -2125,7 +2199,7 @@ function renderMatchHub(){
     const logs=m.log.map(e=>`<div class="battle-log-row"><span class="battle-log-tp">TP${e.tp}</span><div class="battle-log-text">${esc(e.text)}</div><div class="battle-log-meta"><small>${esc(e.at||"")}</small><button class="battle-log-remove" onclick="removeMatchLog('${e.id}')" aria-label="移除這筆紀錄" title="移除紀錄">移除</button></div></div>`).join("");
     body=`<div class="battle-log-summary"><span>我方 ${m.sides.my.vp} VP · ${m.sides.my.cp} CP</span><span>敵方 ${m.sides.enemy.vp} VP · ${m.sides.enemy.cp} CP</span><span>共 ${m.log.length} 筆</span></div><div class="manual-log"><input id="manualMatchLog" maxlength="120" placeholder="手動記錄事件…" onkeydown="if(event.key==='Enter')addManualMatchLog()"><button onclick="addManualMatchLog()">＋ 新增紀錄</button></div><div class="battle-log-list">${logs||'<div class="tracker-empty battle-log-empty">尚無戰鬥紀錄。你可以手動記事，或調整 VP、CP、先手與戰略計謀讓系統自動記錄。</div>'}</div>`;
   }
-  root.innerHTML=`<div class="match-hub"><div class="match-hub-head"><div><div class="flow-eyebrow">MATCH</div><h2>本局對戰</h2><p>戰鬥紀錄、雙方所選裝備與對戰公開資訊集中在這裡，桌邊不必再往上找。</p></div><div class="match-hub-status"><b>TP ${m.tp} · ${trackerSideName(m.initiative)}先手</b><span>我 ${m.sides.my.vp}VP / ${m.sides.my.cp}CP · 敵 ${m.sides.enemy.vp}VP / ${m.sides.enemy.cp}CP</span></div></div>${battleRoster?"":`<div class="battle-start-cta"><button onclick="beginBattleSetup()">開始新對戰・選擇出戰特工</button></div>`}${tabs}${body}</div>`;
+  root.innerHTML=`<div class="match-hub"><div class="match-hub-head"><div><div class="flow-eyebrow">MATCH</div><h2>本局對戰</h2><p>戰鬥紀錄、雙方所選裝備與對戰公開資訊集中在這裡，桌邊不必再往上找。</p></div><div class="match-hub-status"><b>TP ${m.tp} · ${trackerSideName(m.initiative)}先手</b><span>我 ${m.sides.my.vp}VP / ${m.sides.my.cp}CP · 敵 ${m.sides.enemy.vp}VP / ${m.sides.enemy.cp}CP</span>${missionSummary()?`<span>${esc(missionSummary())}</span>`:""}</div></div>${battleRoster?"":`<div class="battle-start-cta"><button onclick="beginBattleSetup()">開始新對戰・選擇出戰特工</button></div>`}${tabs}${body}</div>`;
 }
 
 function globalRuleItems(){
