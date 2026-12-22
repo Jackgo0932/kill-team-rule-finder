@@ -379,3 +379,18 @@ check('Approved Ops 2026 map schematics are complete and in bounds',()=>{
  assert.ok(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').includes('data/ops_maps.js'));
  assert.ok(fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8').includes('./data/ops_maps.js'));
 });
+
+check('service worker caches every script, stylesheet and team image',()=>{
+ const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+ const shell=[...read('service-worker.js').split('];')[0].matchAll(/"\.\/([^"]*)"/g)].map(x=>x[1]).filter(Boolean);
+ assert.equal(new Set(shell).size,shell.length,'duplicate entries make cache.addAll fail');
+ for(const f of shell)assert.ok(fs.existsSync(path.join(root,f)),'missing file: '+f);
+ const used=[...read('index.html').matchAll(/<script[^>]+src="(?:\.\/)?([^":]+)"/g)].map(x=>x[1]);
+ assert.ok(used.includes('app.js'));
+ used.push('styles.css');
+ for(const f of fs.readdirSync(path.join(root,'data')).filter(x=>x.endsWith('.js'))){
+  used.push('data/'+f);
+  used.push(...[...read('data/'+f).matchAll(/assets\/[\w./-]+\.(?:webp|png|jpe?g|svg)/g)].map(x=>x[0]));
+ }
+ assert.deepEqual([...new Set(used)].filter(f=>!shell.includes(f)),[]);
+});
