@@ -248,9 +248,31 @@ linear-gradient(110deg,rgba(230,92,43,.18),transparent 42%),linear-gradient(180d
 .approved-step{display:grid;grid-template-columns:28px 1fr;gap:9px;align-items:start}
 .approved-step-num{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid var(--line);border-radius:50%;font-weight:800;font-size:.82rem}
 .approved-step>div>div{margin-top:3px}
-.map-sets{display:grid;gap:8px;margin-top:8px}
-.map-set{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px}
-.map-count{white-space:nowrap;font-weight:800}
+.ops-map-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ops-map-tabs button{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.ops-map-tabs button.on{background:#e85d2a;border-color:#e85d2a;color:#fff;font-weight:700}
+.ops-map{display:block;width:100%;height:auto;border-radius:6px;background:#dfe5e3}
+.om-blue{fill:#c5dbdc}.om-orange{fill:#ebcdbb}
+.om-blue.om-drop{fill:#82b9c9}.om-orange.om-drop{fill:#e39c77}
+.om-grid{fill:none;stroke:#000;stroke-opacity:.13;stroke-width:.05}
+.om-centre{stroke:#111;stroke-width:.1;stroke-dasharray:.45 .3}
+.om-dot{fill:#555}
+.om-line{stroke:#1b1f27;stroke-width:.42}
+.om-wall{fill:#1b1f27}.om-floor{fill:#66716d}
+.om-door{fill:none;stroke:#fff;stroke-width:.2;stroke-dasharray:.4 .35}
+.om-face{fill:none;stroke:#23984a;stroke-width:.24;stroke-dasharray:.8 .75}
+.om-end{fill:none;stroke:#fff;stroke-width:.1}
+.om-hatch{fill:#4b525c}
+.om-piece.om-under polygon{fill:#7d8985;stroke:#fff;stroke-width:.1;stroke-dasharray:.25 .2}
+.om-piece.om-top polygon{fill:#4d5653;stroke:#fff;stroke-width:.12}
+.om-obj circle{fill:#f15a24;stroke:#111;stroke-width:.12}
+.om-obj circle+circle{fill:#111}
+.om-obj.om-under circle:first-child{stroke:#fff;stroke-width:.16;stroke-dasharray:.35 .28}
+.ops-map text{fill:#fff;stroke:#1b1f27;stroke-width:.22;paint-order:stroke;font:700 .95px system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+.ops-map text.om-wall-name{font-size:.72px}
+.ops-map-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px;opacity:.85}
+.ops-map-note{margin-top:8px;font-size:13px;font-weight:700}
+.ops-map-link{display:inline-block;margin-top:10px;color:#f0803c}
 
 /* v2.2.5.1 — Chapter Tactics readability */
 .chapter-tactic-name{display:block;font-weight:800;font-size:1.03em;margin-top:.8rem;margin-bottom:.25rem;padding-top:.55rem;border-top:1px solid rgba(127,127,127,.24)}

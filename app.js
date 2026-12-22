@@ -1,4 +1,4 @@
-let KEYWORDS=[], QUICK=[], TEAMS={}, UNIVERSAL_EQUIPMENT=[], TAC_OPS=[], CRIT_OPS=[], KILL_OP=null, APPROVED_OPS={flow:[],maps:[],mapNote:""};
+let KEYWORDS=[], QUICK=[], TEAMS={}, UNIVERSAL_EQUIPMENT=[], TAC_OPS=[], CRIT_OPS=[], KILL_OP=null, APPROVED_OPS={flow:[],mapNote:""}, OPS_MAPS=[];
 let KW={};
 let TERM_INDEX={};
 
@@ -342,6 +342,7 @@ function loadData(){
   CRIT_OPS = window.KT_CRIT_OPS || [];
   KILL_OP = window.KT_KILL_OP || null;
   APPROVED_OPS = window.KT_APPROVED_OPS || APPROVED_OPS;
+  OPS_MAPS = window.KT_OPS_MAPS || [];
   if (!window.KT_UNIVERSAL_EQUIPMENT) console.error("Universal equipment data script did not load.");
   TEAMS = {
     pm: window.KT_PLAGUE_MARINES,
@@ -637,6 +638,63 @@ function opCard(op){
   </div>`;
 }
 
+// Schematic maps: units are inches; pieces are [letter, x, y, rotation, 1 = under / 2 = on Vantage].
+function opsMapSvg(z,index){
+  const m=z.maps[index],{w,h}=z,horizontal=m.dir==="h";
+  const depth=z.dz[horizontal?0:1],across=horizontal?h:w;
+  const strip=(from,size,cls)=>horizontal?`<rect class="${cls}" x="0" y="${from}" width="${w}" height="${size}"/>`:`<rect class="${cls}" x="${from}" y="0" width="${size}" height="${h}"/>`;
+  const near=m.flip?"orange":"blue",far=m.flip?"blue":"orange";
+  let out=strip(0,across/2,"om-"+near)+strip(across/2,across/2,"om-"+far)+strip(0,depth,`om-${near} om-drop`)+strip(across-depth,depth,`om-${far} om-drop`);
+  const node=n=>z.grid?z.grid[0]+z.grid[1]*n:n;
+  let grid="";
+  for(let n=z.grid?0:1;node(n)<w;n++)grid+=`M${node(n)} 0V${h}`;
+  for(let n=z.grid?0:1;node(n)<h;n++)grid+=`M0 ${node(n)}H${w}`;
+  out+=`<path class="om-grid" d="${grid}"/><path class="om-centre" d="${horizontal?`M0 ${h/2}H${w}`:`M${w/2} 0V${h}`}"/><circle class="om-dot" cx="${w/2}" cy="${h/2}" r=".18"/>`;
+  const labels=[];
+  const label=(text,x,y,cls="")=>labels.push(`<text class="${cls}" x="${x}" y="${y}">${esc(text)}</text>`);
+  const posts=new Map();
+  (m.walls||[]).forEach(([name,a,b,c,d,face])=>{
+    const x1=node(a),y1=node(b),x2=node(c),y2=node(d),vertical=a===c;
+    out+=`<path class="om-line" d="M${x1} ${y1}L${x2} ${y2}"/>`;
+    if(face)out+=`<path class="om-face" d="${vertical?`M${x1+face*.32} ${y1+.8}V${y2-.8}`:`M${x1+.8} ${y1+face*.32}H${x2-.8}`}"/>`;
+    [[a,b],[c,d]].forEach(p=>posts.set(p.join(),p));
+    // Put the wall name on the side without an access-point marker or warrior face.
+    const mx=(x1+x2)/2,my=(y1+y2)/2,gap=vertical?.85:.65;
+    const joins=side=>m.walls.some(([,p,q,s,t])=>[[p,q,s,t],[s,t,p,q]].some(([u,v,o,k])=>u===(a+c)/2&&v===(b+d)/2&&Math.sign(vertical?o-u:k-v)===side));
+    const busy=side=>face===side||joins(side)||(m.hatches||[]).some(([hx,hy])=>vertical?Math.abs(hx-mx-side*gap)<.8&&Math.abs(hy-my)<1.4:Math.abs(hy-my-side*gap)<.8&&Math.abs(hx-mx)<1.6);
+    const side=busy(1)?-1:1;
+    label(name,+(mx+(vertical?side*gap:0)).toFixed(2),+(my+(vertical?0:side*gap)).toFixed(2),"om-wall-name");
+  });
+  const ends=new Set((m.ends||[]).map(p=>p.join()));
+  posts.forEach((p,key)=>{
+    const x=node(p[0]),y=node(p[1]);
+    out+=`<rect class="om-wall" x="${x-.5}" y="${y-.5}" width="1" height="1"/>`+(ends.has(key)?`<path class="om-end" d="M${x-.4} ${y-.4}l.8 .8m0 -.8l-.8 .8"/>`:"");
+  });
+  (m.hatches||[]).forEach(([x,y,v])=>{out+=`<path class="om-hatch" transform="translate(${x} ${y})${v?" rotate(90)":""}" d="M-.83 0l.25 -.27h1.16l.25 .27l-.25 .27h-1.16z"/>`});
+  const shape=s=>s[0]==="c"?`<circle class="om-floor" cx="${s[1]}" cy="${s[2]}" r="${s[3]}"/>`:s[0]==="d"?`<polyline class="om-door" points="${s[1]}"/>`:`<polygon class="${s[0]==="w"?"om-wall":"om-floor"}" points="${s[1]}"/>`;
+  [...m.pieces].sort((a,b)=>(a[4]||0)-(b[4]||0)).forEach(([name,x,y,r,under])=>{
+    out+=`<g class="om-piece ${under===1?"om-under":under===2?"om-top":""}" transform="translate(${x} ${y})${r?` rotate(${r})`:""}">${z.shapes[name].map(shape).join("")}</g>`;
+    // Labels sit on the piece's floor, not its bounding-box centre, but stay upright.
+    const [dx,dy]=z.at?.[name]||[0,0],t=r*Math.PI/180;
+    label(z.id==="hivesprawl"?name[0]:name,+(x+dx*Math.cos(t)-dy*Math.sin(t)).toFixed(2),+(y+dx*Math.sin(t)+dy*Math.cos(t)).toFixed(2));
+  });
+  const objectives=m.obj.map(([x,y,under])=>`<g class="om-obj ${under?"om-under":""}"><circle cx="${x}" cy="${y}" r=".8"/><circle cx="${x}" cy="${y}" r=".3"/></g>`).join("");
+  return `<svg class="ops-map" viewBox="-.1 -.1 ${w+.2} ${h+.2}" role="img" aria-label="${esc(z.zh)}地圖 ${index+1} 示意圖">${out}${objectives}${labels.join("")}</svg>`;
+}
+function opsMapView(z,index){
+  const m=z.maps[index],url="https://wahapedia.ru/kill-team3/img/maps/cards/"+z.file.replace("#",index+1);
+  const symbols=["藍／橘：雙方領地（深色為部署區）","橘圈：目標標識（白虛線框：位於制高地形下方）"];
+  if(m.walls)symbols.push("灰菱形：訪問點位置","綠虛線：戰士造型面","×：牆端");
+  else if(z.id!=="hivesprawl")symbols.push("白粗虛線：門","白細虛線框：位於制高地形下方的地形");
+  return `${opsMapSvg(z,index)}${m.note?`<div class="ops-map-note">${esc(m.note)}</div>`:""}<div class="ops-map-legend">${z.legend.map(x=>`<span><b>${esc(x[0])}</b> ${esc(x[1])}</span>`).join("")}</div><div class="ops-map-legend">${symbols.map(x=>`<span>${x}</span>`).join("")}</div><a class="ops-map-link" href="${url}" target="_blank" rel="noopener noreferrer">查看地圖 ${index+1} 原圖（Wahapedia，需連線）↗</a>`;
+}
+function showOpsMap(button,index){
+  const card=button.closest(".ops-map-card"),z=OPS_MAPS.find(x=>x.id===card?.dataset.opsZone);
+  if(!z)return;
+  card.querySelectorAll(".ops-map-tabs button").forEach((b,i)=>{b.classList.toggle("on",i===index);b.setAttribute("aria-pressed",String(i===index))});
+  card.querySelector(".ops-map-view").innerHTML=opsMapView(z,index);
+}
+
 function items(){
   const a=[],t=team();
   if(t.composition) a.push({
@@ -654,9 +712,9 @@ function items(){
     const steps=APPROVED_OPS.flow.map((x,i)=>`<div class="approved-step"><span class="approved-step-num">${i+1}</span><div><b>${esc(x[0])}</b><div>${esc(x[1])}</div></div></div>`).join("");
     a.push({kind:"對戰流程",id:"ao:game-sequence",s:APPROVED_OPS.flow,html:`<div class="card">${star("ao:game-sequence")}<h3>Approved Ops 2026 對戰流程</h3><div class="meta">Game Sequence · 桌邊速查</div><div class="body approved-flow">${steps}</div></div>`});
   }
-  if(APPROVED_OPS.maps?.length){
-    const maps=APPROVED_OPS.maps.map(x=>`<div class="map-set"><div><b>${esc(x[0])}</b><div class="meta">${esc(x[2])}</div></div><span class="map-count">${x[1]} 張</span></div>`).join("");
-    a.push({kind:"地圖",id:"ao:maps",s:APPROVED_OPS.maps,html:`<div class="card">${star("ao:maps")}<h3>Approved Ops 2026 可用地圖</h3><div class="meta">Recommended Terrain Layouts</div><div class="body"><div class="map-sets">${maps}</div><div class="rule-supplement"><b>地圖說明</b><br>${esc(APPROVED_OPS.mapNote)}</div></div></div>`});
+  if(OPS_MAPS.length){
+    a.push({kind:"地圖",id:"ao:maps",s:["可用地圖","Recommended Terrain Layouts",APPROVED_OPS.mapNote],html:`<div class="card">${star("ao:maps")}<h3>Approved Ops 2026 可用地圖</h3><div class="meta">Recommended Terrain Layouts</div><div class="body">${OPS_MAPS.map(z=>`${esc(z.zh)} ${z.maps.length} 張`).join("、")}。<div class="rule-supplement"><b>地圖說明</b><br>${esc(APPROVED_OPS.mapNote)}</div></div></div>`});
+    OPS_MAPS.forEach(z=>a.push({kind:"地圖",id:"ao:map:"+z.id,s:[z.zh,z.en,...z.legend.map(x=>x[1])],html:`<div class="card ops-map-card" data-ops-zone="${esc(z.id)}">${star("ao:map:"+z.id)}<h3>${esc(z.zh)} <span class="meta">${esc(z.en)}</span></h3><div class="meta">Approved Ops 2026 · ${z.maps.length} 張配置</div><div class="ops-map-tabs" role="group" aria-label="選擇地圖">${z.maps.map((_,i)=>`<button type="button" class="${i?"":"on"}" aria-pressed="${!i}" onclick="showOpsMap(this,${i})">地圖 ${i+1}</button>`).join("")}</div><div class="ops-map-view">${opsMapView(z,0)}</div></div>`}));
   }
   CRIT_OPS.forEach(x=>a.push({kind:"Crit Ops",id:"co:"+x[0],s:x,html:`<div class="card">${star("co:"+x[0])}<h3>${esc(x[2])} <span class="meta">${esc(x[1])}</span></h3><div class="meta">Crit Op${x[3]!=="—"?" · "+esc(x[3]):""}</div><div class="body"><b>規則／行動：</b>${esc(x[4])}<br><br><b>得分：</b>${esc(x[5])}</div></div>`}));
   if(KILL_OP){

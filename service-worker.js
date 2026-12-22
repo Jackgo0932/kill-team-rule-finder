@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.10.57-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.10.58-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -17,6 +17,7 @@ const APP_SHELL = [
   "./data/tac_ops.js",
   "./data/mission_ops.js",
   "./data/approved_ops.js",
+  "./data/ops_maps.js",
   "./data/plague_marines.js",
   "./data/angels_of_death.js",
   "./data/wrecka_krew.js",
