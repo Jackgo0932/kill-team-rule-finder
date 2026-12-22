@@ -29,11 +29,14 @@ def main():
             browser=p.chromium.launch(headless=True,executable_path=executable if executable else None,
                                       args=['--no-sandbox'])
             page=browser.new_page(viewport={'width':1200,'height':800})
+            page.set_default_timeout(10000)
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.goto(f'http://127.0.0.1:{server.server_address[1]}/',wait_until='load')
             page.wait_for_selector('#content .weapon, #content .flow-step, #content .card',timeout=15000)
             check('app loads without JavaScript errors',lambda:assert_no_errors(errors))
             page.locator('.nav[data-view="flow"]').click()
+            # Flow sections are collapsed by default; open the first one.
+            page.locator('.flow-card .flow-head').first.click()
             link=page.locator('.flow-step [onclick*="toggleFlowKeyword"]').first
             link.wait_for()
             step=link.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," flow-step ")]')
@@ -59,7 +62,10 @@ def main():
             check('weapon rule explanation closes',lambda:assert_weapon_closed(chip,weapon))
             # The dictionary remains a reference-only view; selection belongs to
             # the new match setup. Check the actual DOM, not just source strings.
+            # Results are paginated, so filter to equipment first.
             page.locator('.nav[data-view="all"]').click()
+            page.locator('#q').fill('')
+            page.locator('.main-tabs .tab',has_text='裝備').click()
             check('dictionary has no legacy equipment selection buttons',
                   lambda:assert_no_legacy_equipment_picker(page))
             check('no JavaScript errors after interactions',lambda:assert_no_errors(errors))
@@ -96,10 +102,9 @@ def assert_weapon_closed(chip,weapon):
     assert chip.get_attribute('aria-expanded')=='false'
     assert weapon.locator('.dictionary-local-rule-explanation').count()==0
 
-if __name__=='__main__':main()
-
-
 def assert_no_legacy_equipment_picker(page):
     assert page.locator('.equipment-card .equipment-pick').count()==0
     assert page.locator('.equipment-card .equipment-option-picker').count()==0
     assert page.locator('.equipment-card').count()>0
+
+if __name__=='__main__':main()
