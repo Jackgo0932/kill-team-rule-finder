@@ -67,7 +67,7 @@ window.KT_OPS_MAPS=[
 {"id":"hivesprawl","zh":"Hivesprawl 殺戮區","en":"Killzone: Hivesprawl","terrain":[
   ["","帶電地形","Electrified",["每當特工攀爬此地形，對其造成 D3+1 點傷害。"]],
   ["","遮擋地形","Obscuring",["每當特工進行射擊時，若此地形完全介入（wholly intervening），目標便被遮擋（obscured）。"]],
-  ["A B C D","製造廠廢墟","Manufactorum Ruin",["上層：制高（Vantage）與天花板（Ceiling）地形。","門：可穿越（Accessible）與重型地形；判定控制範圍時，確認可見性須忽略門。","上層護牆：輕型地形。","廢墟 A、C 制高地形邊緣的小型破損護牆：不重要、暴露地形。","上層地板的小縫隙：阻擋地形（Blocking）。","其餘部分：重型地形。"]],
+  ["A B C D","製造廠廢墟","Manufactorum Ruin",["上層：制高（Vantage）與天花板（Ceiling）地形。","門：可穿越（Accessible）與重型地形；判定控制範圍時，確認可見性須忽略門。","上層護牆：輕型地形。","廢墟 A、C 制高地形邊緣的小型破損護牆：不重要、暴露地形。","上層地板的小縫隙：封閉地形（Blocking）。","其餘部分：重型地形。"]],
   ["E F G H","廢墟牆角","Ruin Corner",["輕型地形。"]],
   ["I","電容器組","Capacitor Cluster",["重型地形。"]],
   ["J","發電機聖壇","Generator Shrine",["重型、帶電地形。"]],
