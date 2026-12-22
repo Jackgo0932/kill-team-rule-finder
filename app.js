@@ -358,9 +358,10 @@ function loadData(){
     xv26: window.KT_XV26,
     gm: window.KT_GOREMONGERS,
     hs: window.KT_HEARTHKYN_SALVAGERS,
-    lotd: window.KT_LEGION_OF_THE_DAMNED
+    lotd: window.KT_LEGION_OF_THE_DAMNED,
+    nobz: window.KT_NOBZ_MOB
   };
-  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd) {
+  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd || !TEAMS.nobz) {
     throw new Error("Team data scripts did not load.");
   }
   KW = Object.fromEntries(KEYWORDS.map(x=>[x[0],{id:x[0],name:x[1],en:x[2],text:x[3]}]));
@@ -379,7 +380,7 @@ function loadData(){
 
 function star(id){
   const fid=S.team+":"+id;
-  return `<button class="star ${S.fav.has(fid)?"on":""}" onclick="fav('${id}')">★</button>`;
+  return `<button class="star ${S.fav.has(fid)?"on":""}" onclick="fav('${id}','${S.team}')">★</button>`;
 }
 
 const ruleId=r=>Array.isArray(r)?r[0]:r;
@@ -626,7 +627,7 @@ function opCard(op){
           const rule=profileRule(id);
           if(!rule)return "";
           const k=S.team+":"+customInstances[ki];
-          return `<button class="chip custom-rule ${S.open.has(k)?"open":""}" onclick="openRule('${customInstances[ki]}')">${factionRuleStar(id)}${esc(rule[0])} · ${esc(rule[1])}</button>`;
+          return `<button class="chip custom-rule ${S.open.has(k)?"open":""}" onclick="openRule('${customInstances[ki]}','${S.team}')">${factionRuleStar(id)}${esc(rule[0])} · ${esc(rule[1])}</button>`;
         }).join("");
         const customExplain=customIds.map((id,ki)=>{
           const rule=profileRule(id);
@@ -730,7 +731,7 @@ function items(){
     const rows=KILL_OP.table.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
     a.push({kind:"Kill Op",id:"ko:kill-op",s:KILL_OP,html:`<div class="card">${star("ko:kill-op")}<h3>${esc(KILL_OP.zh)} <span class="meta">${esc(KILL_OP.title)}</span></h3><div class="body">${esc(KILL_OP.body)}<div class="kill-table-wrap"><table class="kill-table"><thead><tr><th>敵方起始特工</th><th>等級 1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div><div class="rule-supplement"><b>規則補充</b><br>${esc(KILL_OP.note)}</div></div></div>`});
   }
-  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"]};
+  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"],"nobz":["seek","security"]};
   const allowedTac=S.view==="team"?(TAC_ARCHETYPES[S.team]||[]):["recon","security","seek","infiltration"];
   TAC_OPS.filter(x=>allowedTac.includes(x[0])).forEach(x=>a.push({kind:"Tac Ops",id:"to:"+x[3],s:x,html:`<div class="card">${star("to:"+x[3])}<h3>${esc(x[4])} <span class="meta">${esc(x[5])}</span></h3><div class="meta">${esc(x[1])} · Tac Op</div><div class="body"><b>揭示：</b>${esc(x[6])}<br><br>${x[7]!=="—"?`<b>規則／行動：</b>${esc(x[7])}<br><br>`:""}<b>得分：</b>${esc(x[8])}${x[9]?`<div class="rule-supplement"><b>規則補充</b><br>${esc(x[9])}</div>`:""}</div></div>`}));
   UNIVERSAL_EQUIPMENT.forEach(x=>a.push({kind:"通用裝備",id:"ue:"+x[0],s:x,html:`<div class="card equipment-card">${star("ue:"+x[0])}<div class="equipment-card-head"><h3>${esc((x[3]?x[3]+" ":"")+x[1])}</h3></div><div class="meta">${esc(x[2])} · 通用裝備</div>${sharedEquipmentDescription("ue",x[0],S.team,"dictionary")}</div>`}));
@@ -1077,7 +1078,8 @@ const TEAM_ROSTER_RULES={
  "pm":{fixed:{champion:1},slots:5,allowed:["bombardier","fighter","heavy","icon","caster","warrior"],repeat:[]},
  "aod":{leader:["captain","assault-sergeant","intercessor-sergeant"],slots:5,allowed:["grenadier","assault-warrior","heavy-gunner","intercessor-gunner","intercessor-warrior","eliminator"],repeat:["assault-warrior","intercessor-warrior"]},
  "dw":{slots:5,allowed:["watch-sergeant","aegis","blademaster","bombard","breacher","demolisher","disruptor","gunner","headtaker","horde-slayer","marksman"],repeat:[],groupCaps:[{ids:["bombard","breacher","horde-slayer"],max:1}],note:"從守望軍士及各類老兵中任選 5 名，不強制選守望軍士；同職位不可重複，重裝型裝甲特工最多 1 名。"},
- "lotd":{fixed:{sergeant:1},slots:7,allowed:["gunner","ancient","incinerator","spectral"],repeat:["spectral"],note:"固定 1 名咒縛軍士，另選 7 名；只有咒縛詭影可以重複。戰鬥開始前只有軍士和另 1 名特工正常部署，其餘進入預備隊。"}
+ "lotd":{fixed:{sergeant:1},slots:7,allowed:["gunner","ancient","incinerator","spectral"],repeat:["spectral"],note:"固定 1 名咒縛軍士，另選 7 名；只有咒縛詭影可以重複。戰鬥開始前只有軍士和另 1 名特工正常部署，其餘進入預備隊。"},
+ "nobz":{fixed:{"killa-boss":1,"bomb-grot":1,"gun-grot":1,"knife-grot":1},slots:4,allowed:["boss-nob","dakka-boss","hacka-boss","klaw-boss","klobber-boss","skorcha-boss"],repeat:["boss-nob"],note:"固定殺戮頭目與 3 名地精（炸彈、槍、刀），另選 4 名；只有強蠻人頭目可以重複。"}
 };
 function rosterRule(side){return TEAM_ROSTER_RULES[rosterTeam(side)]||null}
 function fixedIds(rule){return Object.entries(rule.fixed||{}).flatMap(([id,n])=>Array(n).fill(id))}
@@ -1228,6 +1230,16 @@ function wkOptions(side,op){
  if(rosterTeam(side)==="lotd"){
   if(op.id==="sergeant")return [{key:"blade",label:"爆矢手槍＋焰燃之劍",indices:[0,3]},{key:"plasma",label:"等離子手槍＋鏈鋸劍",indices:[1,2,4]}];
   if(op.id==="gunner")return [{key:"melta",label:"熱熔槍",indices:[0,1,4]},{key:"plasma",label:"等離子槍",indices:[0,2,3,4]}];
+  return null;
+ }
+ if(rosterTeam(side)==="nobz"){
+  const pairs=(guns,melees)=>melees.flatMap(m=>guns.map(g=>({key:m.key+"-"+g.key,label:m.label+"＋"+g.label,indices:[...g.indices,...m.indices]})));
+  if(op.id==="killa-boss")return [
+   ...pairs([{key:"kombi",label:"複合火箭槍",indices:[0,1]},{key:"shoota",label:"自製射槍",indices:[4]}],[{key:"choppa",label:"自製砍刀",indices:[6]},{key:"klaw",label:"動力爪",indices:[7]}]),
+   {key:"big-shoota",label:"自製大射槍＋刺尖",indices:[2,3,5]}
+  ];
+  if(op.id==="boss-nob")return pairs([{key:"kombi",label:"複合火箭槍",indices:[0,1]},{key:"shoota",label:"自製射槍",indices:[2]}],[{key:"choppa",label:"自製砍刀",indices:[3]},{key:"klaw",label:"動力爪",indices:[4]}]);
+  if(op.id==="klobber-boss")return [{key:"kombi",label:"複合火箭槍＋粉碎棍",indices:[0,1,3]},{key:"shoota",label:"自製射槍＋粉碎棍",indices:[2,3]}];
   return null;
  }
  if(rosterTeam(side)!=="wk")return null;
@@ -1552,6 +1564,7 @@ function changeBattleSetupTeam(side,id){
  battleWeaponDraft[side]={};
  battleMarkDraft[side]={};
  battleChapterDraft[side]={primary:"",secondary:""};
+ battleDraft.kustom={...battleDraft.kustom,[side]:""};
  render();
 }
 function battleTeamPicker(side){
@@ -1761,7 +1774,7 @@ function battleWeaponValidationError(){
     if(!opts.some(o=>o.indices.length===chosen.length&&o.indices.every(j=>chosen.includes(j))))return `${side==="my"?"我方":"敵方"} ${op.name} 武器配置不合法。`;
    }
   }
-  if(["ks","lotd"].includes(rosterTeam(side))){
+  if(["ks","lotd","nobz"].includes(rosterTeam(side))){
    for(let i=0;i<battleDraft[side].length;i++){
     const op=rosterOps(side).find(o=>o.id===battleDraft[side][i]);
     if(!op)continue;
@@ -1861,6 +1874,38 @@ function liveChapterTacticsPanel(side){
  const field=(slot,title)=>`<label class="battle-chapter-choice"><span>${title}</span><select aria-label="${side==="my"?"我方":"敵方"}${title}" onchange="changeLiveChapterTactic('${side}','${slot}',this.value)"><option value="" disabled ${!t[slot]?"selected":""}>請選擇</option>${AOD_CHAPTER_TACTICS.map(name=>`<option value="${esc(name)}" ${t[slot]===name?"selected":""} ${t[slot==="primary"?"secondary":"primary"]===name?"disabled":""}>${esc(name)}</option>`).join("")}</select></label>`;
  return `<section class="battle-chapter-picker"><h3>${side==="my"?"我方":"敵方"} · 死亡天使戰團戰術</h3><div class="battle-chapter-grid">${field("primary","首要戰團戰術")}${field("secondary","次要戰團戰術")}</div><small>對戰中可修改；變更會保存並加入戰鬥紀錄，不會重置本局數值。</small></section>`;
 }
+// Nobz Mob "Kustom": one weapon rule shared by every Boss Nob's kustom choppa for the battle.
+const NOBZ_KUSTOM_RULES=["brutal","lethal5","rending"];
+const NOBZ_KUSTOM_WEAPON="自製砍刀";
+function nobzKustomNeeded(side){
+ if(rosterTeam(side)!=="nobz"||(side==="enemy"&&battleDraft?.enemySkipped))return false;
+ const op=rosterOps(side).find(o=>o.id==="boss-nob");
+ return (battleDraft?.[side]||[]).some((id,index)=>id==="boss-nob"&&battleWeaponSelection(side,index,op).some(i=>op.weapons[i]?.[0]===NOBZ_KUSTOM_WEAPON));
+}
+function nobzKustomError(side){
+ if(!nobzKustomNeeded(side)||NOBZ_KUSTOM_RULES.includes(battleDraft.kustom?.[side]))return "";
+ return `${side==="my"?"我方":"敵方"}強蠻人頭目需要為自製砍刀選擇一項「自製」武器規則。`;
+}
+function chooseNobzKustom(side,value){
+ if(!battleDraft||battleDraft.step!==4||!nobzKustomNeeded(side))return;
+ if(value!==""&&!NOBZ_KUSTOM_RULES.includes(value))return;
+ battleDraft.kustom={...battleDraft.kustom,[side]:value};
+ render();
+}
+function nobzKustomPicker(side){
+ if(!nobzKustomNeeded(side))return "";
+ const chosen=battleDraft.kustom?.[side]||"",error=nobzKustomError(side);
+ return `<section class="battle-chapter-picker"><h3>${side==="my"?"我方":"敵方"} · 強蠻人頭目「自製」</h3><div class="battle-chapter-grid"><label class="battle-chapter-choice"><span>自製砍刀的武器規則</span><select onchange="chooseNobzKustom('${side}',this.value)"><option value="">請選擇</option>${NOBZ_KUSTOM_RULES.map(id=>`<option value="${id}" ${chosen===id?"selected":""}>${esc(KW[id].name)}</option>`).join("")}</select></label></div>${error?`<small class="battle-validation">${esc(error)}</small>`:""}${chosen?`<small><b>${esc(KW[chosen].name)}</b>：${esc(KW[chosen].text)}</small>`:""}<small>所有強蠻人頭目的自製砍刀共用此選擇，整場戰鬥有效。</small></section>`;
+}
+function savedNobzKustom(side){
+ if(!battleRoster||(side==="my"?battleRoster.myTeam:battleRoster.enemyTeam)!=="nobz"||battleRoster[side]===null)return "";
+ const id=battleRoster.kustom?.[side];
+ return NOBZ_KUSTOM_RULES.includes(id)?id:"";
+}
+function liveNobzKustomPanel(side){
+ const id=savedNobzKustom(side);
+ return id?`<section class="battle-chapter-picker"><h3>${side==="my"?"我方":"敵方"} · 強蠻人頭目「自製」</h3><p class="battle-chapter-saved">自製砍刀：${esc(KW[id].name)}</p><small>${esc(KW[id].text)}</small></section>`:"";
+}
 function chapterTacticsPicker(side){
  if(rosterTeam(side)!=="aod"||(side==="enemy"&&battleDraft.enemySkipped))return "";
  const t=battleChapterDraft[side];
@@ -1900,7 +1945,7 @@ function finishBattleSetup(){
   const weaponError=battleWeaponValidationError();
   if(weaponError){alert(weaponError);return;}
   const equipmentError=battleEquipmentError();if(equipmentError){alert(equipmentError);return;}
-  for(const side of ["my","enemy"]){const error=chapterTacticsError(side);if(error){alert(error);return;}}
+  for(const side of ["my","enemy"]){const error=chapterTacticsError(side)||nobzKustomError(side);if(error){alert(error);return;}}
   if(!confirm("開始對戰並重置本局 TP、VP、CP 與戰鬥紀錄？"))return;
   for(const side of ["my","enemy"]){
    (battleDraft[side]||[]).forEach((id,index)=>{
@@ -1912,7 +1957,7 @@ function finishBattleSetup(){
     }
    });
   }
-  battleRoster={myTeam:battleDraftTeams.my,enemyTeam:battleDraftTeams.enemy,my:[...battleDraft.my],enemy:battleDraft.enemySkipped?null:[...battleDraft.enemy],weapons:JSON.parse(JSON.stringify(battleWeaponDraft)),marks:JSON.parse(JSON.stringify(battleMarkDraft)),chapterTactics:JSON.parse(JSON.stringify(battleChapterDraft)),equipment:JSON.parse(JSON.stringify(battleEquipmentDraft)),equipmentOptions:JSON.parse(JSON.stringify(battleEquipmentOptionsDraft))};
+  battleRoster={myTeam:battleDraftTeams.my,enemyTeam:battleDraftTeams.enemy,my:[...battleDraft.my],enemy:battleDraft.enemySkipped?null:[...battleDraft.enemy],weapons:JSON.parse(JSON.stringify(battleWeaponDraft)),marks:JSON.parse(JSON.stringify(battleMarkDraft)),chapterTactics:JSON.parse(JSON.stringify(battleChapterDraft)),kustom:Object.fromEntries(["my","enemy"].map(side=>[side,nobzKustomNeeded(side)?battleDraft.kustom[side]:""])),equipment:JSON.parse(JSON.stringify(battleEquipmentDraft)),equipmentOptions:JSON.parse(JSON.stringify(battleEquipmentOptionsDraft))};
   localStorage.setItem(ROSTER_KEY,JSON.stringify(battleRoster));
   battleDraft=null;battleDraftTeams=null;battleEquipmentDraft=null;battleEquipmentOptionsDraft=null;
   S.matchTracker={tp:1,initiative:"my",sides:{my:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]},enemy:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]}},log:[]};
@@ -2153,10 +2198,10 @@ function renderBattleSetup(){
     return `<div class="battle-setup"><h2>⑤ 確認本場編隊與裝備</h2><p>已檢查基本編成條件。${[rosterTeam("my"),rosterTeam("enemy")].includes("xv26")?"XV26 已檢查主武器二選一及融合砲最多兩把。":""}${[rosterTeam("my"),rosterTeam("enemy")].includes("aod")?"死亡天使已檢查目前支援的仲裁者步槍及軍士近戰武器選擇。":""}尚未支援的武器及特殊限制仍須依「編成規則」核對。</p>
     <div class="battle-review-grid">${battleSetupSummarySide("my")}${battleSetupSummarySide("enemy")}</div>
     <div class="battle-review-grid">${battleEquipmentReview("my")}${battleEquipmentReview("enemy")}</div>
-    <div class="battle-review-grid">${chapterTacticsPicker("my")}${chapterTacticsPicker("enemy")}</div>
+    <div class="battle-review-grid">${chapterTacticsPicker("my")}${nobzKustomPicker("my")}${chapterTacticsPicker("enemy")}${nobzKustomPicker("enemy")}</div>
     ${matchMissionPanel()}
     <p class="battle-review-note">請確認雙方特工及已設定的武器。尚未支援配置的職位會顯示預設武器資料，請自行核對合法性。</p>
-    <button onclick="battleSetupBack()">返回修改</button> <button onclick="finishBattleSetup()" ${chapterTacticsError("my")||chapterTacticsError("enemy")?'disabled title="請先完成戰團戰術選擇"':''}>確認並開始對戰</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
+    <button onclick="battleSetupBack()">返回修改</button> <button onclick="finishBattleSetup()" ${["my","enemy"].some(x=>chapterTacticsError(x)||nobzKustomError(x))?'disabled title="請先完成上方的必要選擇"':''}>確認並開始對戰</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   }
   const ops=rosterOps(side),chosen=d[side];
   return `<div class="battle-setup"><h2>${d.step===1?"② 選擇我方出戰特工":"③ 選擇敵方出戰特工"}</h2>
@@ -2178,13 +2223,20 @@ function savedLegMarkLabel(side,id,index,ids){
 function showRosterSide(side){
   const teamId=rosterTeam(side),t=TEAMS[teamId],ids=battleRoster?.[side];
   if(ids===null)return `<section><h3>${side==="my"?"我方":"敵方"} · ${esc(t.name)}</h3><p>未設定出戰名單，可使用上方完整小隊查詢。</p></section>`;
+  const kustom=savedNobzKustom(side),referenceTeam=S.team;
+  // opCard resolves team-specific weapon rules through S.team, which follows the
+  // reference tab; point it at this roster's team while the cards are built.
+  try{S.team=teamId;
   return `<section><h3>${side==="my"?"我方":"敵方"} · ${esc(t.name)}</h3><div class="battle-roster-cards">${ids.map((id,index)=>{
     const o=t.operatives.find(x=>x.id===id);
     const occurrence=ids.slice(0,index).filter(x=>x===id).length;
     const selected=battleRoster?.weapons?.[side]?.[`${id}#${occurrence}`]??battleRoster?.weapons?.[side]?.[String(index)];
-    const shown=o&&Array.isArray(selected)?{...o,weapons:(o.weapons||[]).filter((_,i)=>selected.includes(i))}:o;
-    return o?`<details class="battle-operative-fold"><summary>${o.image?`<img src="${esc(o.image)}" alt="" loading="lazy">`:""}<span class="battle-operative-title"><b>${esc(o.name)}</b><small>${esc(o.stats||"")}${savedLegMarkLabel(side,id,index,ids)}</small></span><span class="battle-fold-hint">展開數據卡</span></summary><div class="battle-operative-body">${opCard(shown)}</div></details>`:`<p>找不到特工資料：${esc(id)}</p>`;
+    let shown=o&&Array.isArray(selected)?{...o,weapons:(o.weapons||[]).filter((_,i)=>selected.includes(i))}:o;
+    const kustomised=kustom&&id==="boss-nob"&&shown.weapons.some(w=>w[0]===NOBZ_KUSTOM_WEAPON);
+    if(kustomised)shown={...shown,weapons:shown.weapons.map(w=>w[0]===NOBZ_KUSTOM_WEAPON?[...w.slice(0,5),[...w[5],kustom],...w.slice(6)]:w)};
+    return o?`<details class="battle-operative-fold"><summary>${o.image?`<img src="${esc(o.image)}" alt="" loading="lazy">`:""}<span class="battle-operative-title"><b>${esc(o.name)}</b><small>${esc(o.stats||"")}${savedLegMarkLabel(side,id,index,ids)}${kustomised?` · 自製：${esc(KW[kustom].name)}`:""}</small></span><span class="battle-fold-hint">展開數據卡</span></summary><div class="battle-operative-body">${opCard(shown)}</div></details>`:`<p>找不到特工資料：${esc(id)}</p>`;
   }).join("")}</div></section>`;
+  }finally{S.team=referenceTeam}
 }
 
 function renderMatchHub(){
@@ -2201,7 +2253,7 @@ function renderMatchHub(){
   }else if(S.matchTab==="equipment"){
     body=`<div class="match-equipment-grid">${matchEquipmentSide("my")}${matchEquipmentSide("enemy")}</div>`;
   }else if(S.matchTab==="public"){
-    body=`<div class="match-public"><div class="battle-chapter-public-grid">${liveChapterTacticsPanel("my")}${liveChapterTacticsPanel("enemy")}</div><div class="tracker-toolbar"><div class="tracker-tp"><b>TP ${m.tp}</b><button onclick="nextTurningPoint()" ${m.tp>=4?"disabled":""}>下一轉折點 →</button></div><button class="tracker-reset" onclick="startNewMatch()">開始新對戰</button></div><div class="tracker-sides">${trackerSidePanel("my")}${trackerSidePanel("enemy")}</div></div>`;
+    body=`<div class="match-public"><div class="battle-chapter-public-grid">${liveChapterTacticsPanel("my")}${liveNobzKustomPanel("my")}${liveChapterTacticsPanel("enemy")}${liveNobzKustomPanel("enemy")}</div><div class="tracker-toolbar"><div class="tracker-tp"><b>TP ${m.tp}</b><button onclick="nextTurningPoint()" ${m.tp>=4?"disabled":""}>下一轉折點 →</button></div><button class="tracker-reset" onclick="startNewMatch()">開始新對戰</button></div><div class="tracker-sides">${trackerSidePanel("my")}${trackerSidePanel("enemy")}</div></div>`;
   }else{
     const logs=m.log.map(e=>`<div class="battle-log-row"><span class="battle-log-tp">TP${e.tp}</span><div class="battle-log-text">${esc(e.text)}</div><div class="battle-log-meta"><small>${esc(e.at||"")}</small><button class="battle-log-remove" onclick="removeMatchLog('${e.id}')" aria-label="移除這筆紀錄" title="移除紀錄">移除</button></div></div>`).join("");
     body=`<div class="battle-log-summary"><span>我方 ${m.sides.my.vp} VP · ${m.sides.my.cp} CP</span><span>敵方 ${m.sides.enemy.vp} VP · ${m.sides.enemy.cp} CP</span><span>共 ${m.log.length} 筆</span></div><div class="manual-log"><input id="manualMatchLog" maxlength="120" placeholder="手動記錄事件…" onkeydown="if(event.key==='Enter')addManualMatchLog()"><button onclick="addManualMatchLog()">＋ 新增紀錄</button></div><div class="battle-log-list">${logs||'<div class="tracker-empty battle-log-empty">尚無戰鬥紀錄。你可以手動記事，或調整 VP、CP、先手與戰略計謀讓系統自動記錄。</div>'}</div>`;
@@ -2326,7 +2378,7 @@ function render(){
 
 function tab(t){S.tab=t;S.subtab="全部";S.open.clear();S.globalResultLimit=20;render()}
 function subtab(t){S.subtab=t;S.open.clear();S.globalResultLimit=20;render()}
-function openRule(instance){
+function openRule(instance,teamId=S.team){
   // Every explanation uses one shared selection state. A weapon profile is
   // the only permitted parent; at most one nested rule may be expanded.
   // Re-rendering used to destroy native <details> open state (including
@@ -2336,7 +2388,7 @@ function openRule(instance){
   const contentNode=document.querySelector("#content");
   const contentScroll=contentNode?.scrollTop||0;
   const pageScroll=window.scrollY;
-  const key=S.team+":"+instance;
+  const key=teamId+":"+instance;
   const wasOpen=S.open.has(key);
   const isProfile=instance.startsWith("weapon-profile:");
   const parent=(!isProfile&&instance.startsWith("wp:"))?[...S.open].find(x=>x.startsWith(S.team+":weapon-profile:")):null;
@@ -2353,7 +2405,7 @@ function openRule(instance){
   if(contentNode)contentNode.scrollTop=contentScroll;
   window.scrollTo({top:pageScroll,behavior:"instant"});
 }
-function fav(id){const k=S.team+":"+id;S.fav.has(k)?S.fav.delete(k):S.fav.add(k);localStorage.setItem("ktFav",JSON.stringify([...S.fav]));render()}
+function fav(id,teamId=S.team){const k=teamId+":"+id;S.fav.has(k)?S.fav.delete(k):S.fav.add(k);localStorage.setItem("ktFav",JSON.stringify([...S.fav]));render()}
 
 function setActiveSide(side,{resetOpen=true}={}){
   S.side=side==="enemy"?"enemy":"my";
