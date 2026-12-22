@@ -688,6 +688,10 @@ function opsMapView(z,index){
   else if(z.id!=="hivesprawl")symbols.push("白粗虛線：門","白細虛線框：位於制高地形下方的地形");
   return `${opsMapSvg(z,index)}${m.note?`<div class="ops-map-note">${esc(m.note)}</div>`:""}<div class="ops-map-legend">${z.legend.map(x=>`<span><b>${esc(x[0])}</b> ${esc(x[1])}</span>`).join("")}</div><div class="ops-map-legend">${symbols.map(x=>`<span>${x}</span>`).join("")}</div><a class="ops-map-link" href="${url}" target="_blank" rel="noopener noreferrer">查看地圖 ${index+1} 原圖（Wahapedia，需連線）↗</a>`;
 }
+function opsTerrainCard(z){
+  const id="ao:terrain:"+z.id;
+  return `<div class="card">${star(id)}<h3>${esc(z.zh)}地形規則</h3><div class="meta">${esc(z.en)} · Terrain Rules</div><div class="body">${z.terrain.map(([code,zh,en,rules])=>`<div class="ops-terrain"><b>${code?esc(code)+"　":""}${esc(zh)}</b> <span class="meta">${esc(en)}</span><ul>${rules.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
+}
 function showOpsMap(button,index){
   const card=button.closest(".ops-map-card"),z=OPS_MAPS.find(x=>x.id===card?.dataset.opsZone);
   if(!z)return;
@@ -714,6 +718,7 @@ function items(){
   }
   if(OPS_MAPS.length){
     a.push({kind:"地圖",id:"ao:maps",s:["可用地圖","Recommended Terrain Layouts",APPROVED_OPS.mapNote],html:`<div class="card">${star("ao:maps")}<h3>Approved Ops 2026 可用地圖</h3><div class="meta">Recommended Terrain Layouts</div><div class="body">${OPS_MAPS.map(z=>`${esc(z.zh)} ${z.maps.length} 張`).join("、")}。<div class="rule-supplement"><b>地圖說明</b><br>${esc(APPROVED_OPS.mapNote)}</div></div></div>`});
+    OPS_MAPS.filter(z=>z.terrain).forEach(z=>a.push({kind:"地圖",id:"ao:terrain:"+z.id,s:[z.zh,z.en,"地形規則",...z.terrain.flat(2)],html:opsTerrainCard(z)}));
     OPS_MAPS.forEach(z=>a.push({kind:"地圖",id:"ao:map:"+z.id,s:[z.zh,z.en,...z.legend.map(x=>x[1])],html:`<div class="card ops-map-card" data-ops-zone="${esc(z.id)}">${star("ao:map:"+z.id)}<h3>${esc(z.zh)} <span class="meta">${esc(z.en)}</span></h3><div class="meta">Approved Ops 2026 · ${z.maps.length} 張配置</div><div class="ops-map-tabs" role="group" aria-label="選擇地圖">${z.maps.map((_,i)=>`<button type="button" class="${i?"":"on"}" aria-pressed="${!i}" onclick="showOpsMap(this,${i})">地圖 ${i+1}</button>`).join("")}</div><div class="ops-map-view">${opsMapView(z,0)}</div></div>`}));
   }
   CRIT_OPS.forEach(x=>a.push({kind:"Crit Ops",id:"co:"+x[0],s:x,html:`<div class="card">${star("co:"+x[0])}<h3>${esc(x[2])} <span class="meta">${esc(x[1])}</span></h3><div class="meta">Crit Op${x[3]!=="—"?" · "+esc(x[3]):""}</div><div class="body"><b>規則／行動：</b>${esc(x[4])}<br><br><b>得分：</b>${esc(x[5])}</div></div>`}));

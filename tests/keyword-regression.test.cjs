@@ -370,6 +370,12 @@ check('Approved Ops 2026 map schematics are complete and in bounds',()=>{
    assert.doesNotMatch(sandbox.opsMapSvg(z,i),/NaN|undefined/);
   });
  }
+ const hive=zones.find(z=>z.id==='hivesprawl');
+ const terrain=Object.fromEntries(hive.terrain.map(x=>[x[2],x[3].join('')]));
+ assert.match(terrain.Electrified,/D3\+1/);
+ assert.match(terrain.Obscuring,/遮擋/);
+ assert.match(terrain['Shock Array'],/不能提供掩護/);
+ for(const [code,zh] of hive.legend)assert.ok(hive.terrain.some(x=>x[0]===code&&x[1]===zh),zh);
  assert.ok(fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8').includes('data/ops_maps.js'));
  assert.ok(fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8').includes('./data/ops_maps.js'));
 });
