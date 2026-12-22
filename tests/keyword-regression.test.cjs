@@ -319,3 +319,36 @@ check('Hearthkyn Lugger first Strategy phase CP award is roster-gated and once p
  assert.match(grant,/x\.cp\+=1/);
  assert.match(grant,/saveMatchTracker\(\)/);
 });
+
+check('Approved Ops 2026 cards and Kill Op table match the 2026 card pack',()=>{
+ const sandbox={window:{}};vm.createContext(sandbox);
+ for(const f of ['tac_ops','mission_ops','approved_ops'])
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
+ const w=JSON.parse(JSON.stringify(sandbox.window));
+ const byArchetype={};
+ for(const x of w.KT_TAC_OPS){
+  assert.equal(x.length,10,x[5]);
+  for(const i of [6,7,8])assert.ok(x[i],x[5]+' field '+i);
+  (byArchetype[x[0]]??=[]).push(x[5]);
+ }
+ assert.deepEqual(byArchetype,{
+  recon:['Scout Ahead','Flare Signal','Scan Enemy Position'],
+  security:['Seekers','Secure Perimeter','Ritual'],
+  seek:['Targeted for Elimination','Blood Rites','Trophies'],
+  infiltration:['Sabotage','Place Devices','Intercept Enemy Plans']
+ });
+ assert.equal(new Set(w.KT_TAC_OPS.map(x=>x[3])).size,12);
+ for(const x of w.KT_CRIT_OPS)assert.equal(x.length,6,x[1]);
+ assert.deepEqual(w.KT_CRIT_OPS.map(x=>x[1]),['Secure','Loot','Transmission','Align Data-Spirits','Sacred Ground','Key Extraction','Signal Pulse','Unlock Archeotech','Sequence Code']);
+ assert.deepEqual(w.KT_KILL_OP.table,[[5,1,2,3,4,5],[6,1,2,3,5,6],[7,1,3,4,6,7],[8,2,3,5,6,8],[9,2,4,5,7,9],[10,2,4,6,8,10],[11,2,4,7,9,11],[12,2,5,7,10,12],[13,3,5,8,10,13],[14,3,6,8,11,14]]);
+ assert.ok(!code.includes('Approved Ops 2025'));
+});
+
+check('global rules list each shared op once while keeping team rules per team',()=>{
+ const mock={S:{team:'b'},TEAMS:{a:{name:'A'},b:{name:'B'}}};
+ mock.items=()=>[{kind:'Tac Ops',id:'to:x'},{kind:'Crit Ops',id:'co:x'},{kind:'陣營規則',id:'r:x'}];
+ vm.createContext(mock);vm.runInContext(functionSource('globalRuleItems'),mock);
+ const kinds=Array.from(mock.globalRuleItems(),x=>x.kind);
+ assert.deepEqual(kinds,['Tac Ops','Crit Ops','陣營規則','陣營規則']);
+ assert.equal(mock.S.team,'b');
+});
