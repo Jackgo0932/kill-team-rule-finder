@@ -477,4 +477,51 @@ check('every keyword link in the rule data points at a real rule',()=>{
  assert.deepEqual(dead,[]);
 });
 
+check('Legion of the Damned is registered, complete and matches the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.ok(index.includes('<option value="lotd">咒縛軍團</option>'));
+ assert.ok(code.includes('lotd: window.KT_LEGION_OF_THE_DAMNED')&&code.includes('"lotd":["seek","security"]'));
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/legion_of_the_damned.js'),'utf8'),sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_LEGION_OF_THE_DAMNED));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length],[2,4,4,4]);
+ const stats=Object.fromEntries(t.operatives.map(o=>[o.id,o.stats.match(/\d+/g).join(' ')+' | '+o.weapons.map(w=>w.slice(2,5).join(' ')).join(', ')]));
+ assert.deepEqual(stats,{
+  sergeant:'2 6 3 13 | 4 3+ 3/4, 4 3+ 3/5, 4 3+ 4/5, 5 3+ 4/6, 5 3+ 4/5',
+  gunner:'2 6 3 12 | 4 3+ 3/4, 4 3+ 6/3, 4 3+ 4/6, 4 3+ 5/6, 4 3+ 3/4',
+  ancient:'2 6 3 12 | 4 3+ 3/4, 4 3+ 3/4',
+  incinerator:'2 6 3 12 | 4 3+ 3/4, 5 2+ 3/3, 4 2+ 3/3, 4 3+ 3/4',
+  spectral:'2 6 3 12 | 4 3+ 3/4, 4 3+ 3/4'});
+ for(const o of t.operatives)assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+});
+
+check('Legion of the Damned roster limits and weapon options are enforced',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const box={};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "lotd"}function rosterOps(){return ["sergeant","gunner","ancient","incinerator","spectral"].map(id=>({id}))}'
+  +['rosterRule','selectedCount','rosterError','canDraftAdd','wkOptions'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const spectral=n=>Array(n).fill('spectral');
+ assert.equal(err(['sergeant','gunner','ancient','incinerator',...spectral(4)]),'');
+ assert.equal(err(['sergeant',...spectral(7)]),'');
+ assert.notEqual(err(['sergeant','gunner','gunner',...spectral(5)]),'');
+ assert.notEqual(err(['sergeant',...spectral(6)]),'');
+ assert.notEqual(err(['gunner',...spectral(7)]),'');
+ const picks=id=>JSON.parse(vm.runInContext(`JSON.stringify(wkOptions("my",{id:"${id}"}))`,box));
+ assert.deepEqual(picks('sergeant').map(o=>o.indices),[[0,3],[1,2,4]]);
+ assert.deepEqual(picks('gunner').map(o=>o.indices),[[0,1,4],[0,2,3,4]]);
+ assert.equal(picks('spectral'),null);
+});
+
+check('every weapon rule on every operative card can be displayed',()=>{
+ const sandbox={window:{}};vm.createContext(sandbox);
+ const dir=path.join(__dirname,'..','data');
+ for(const f of fs.readdirSync(dir))vm.runInContext(fs.readFileSync(path.join(dir,f),'utf8'),sandbox);
+ const ids=new Set(sandbox.window.KT_WEAPON_RULES.map(x=>x[0])),hidden=[];
+ for(const [k,t] of Object.entries(sandbox.window))for(const o of t?.operatives||[])for(const w of o.weapons||[]){
+  for(const r of w[5]||[])if(!ids.has(Array.isArray(r)?r[0]:r))hidden.push([k,w[0],Array.isArray(r)?r[0]:r].join(' '));
+  for(const id of w[6]||[])if(!t.weaponRules?.[id]&&!t.weaponKeywords?.[id])hidden.push([k,w[0],id].join(' '));
+ }
+ assert.deepEqual(hidden,[]);
+});
+
 console.log(`\n${count} keyword regression checks passed`);

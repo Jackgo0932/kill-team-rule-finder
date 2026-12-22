@@ -462,17 +462,12 @@ window.KT_XV26 = {
             ],
             "heavy-reposition",
             [
-              "lethal",
-              "致命 4+",
-              "Lethal 4+"
-            ],
-            [
               "limited",
               "有限 1",
               "Limited 1"
             ],
             "saturate"
-          ]
+          ], ["lethal4"]
         ],
         [
           "融合砲（近距離）",

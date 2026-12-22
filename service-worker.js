@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.11.1-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.12.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -31,6 +31,12 @@ const APP_SHELL = [
   "./data/xv26.js",
   "./data/goremongers.js",
   "./data/hearthkyn_salvagers.js",
+  "./data/legion_of_the_damned.js",
+  "./assets/legion_of_the_damned/sergeant.webp",
+  "./assets/legion_of_the_damned/gunner.webp",
+  "./assets/legion_of_the_damned/ancient.webp",
+  "./assets/legion_of_the_damned/incinerator.webp",
+  "./assets/legion_of_the_damned/spectral.webp",
   "./assets/goremongers/blood-herald.webp",
   "./assets/goremongers/bloodtaker.webp",
   "./assets/goremongers/impaler.webp",

@@ -223,7 +223,7 @@ window.KT_HEARTHKYN_SALVAGERS = {
           "4/6",
           [
             [
-              "lethal",
+              "lethal5",
               "致命 5+",
               "Lethal 5+"
             ]
@@ -282,7 +282,7 @@ window.KT_HEARTHKYN_SALVAGERS = {
           [
             "ceaseless",
             [
-              "lethal",
+              "lethal5",
               "致命 5+",
               "Lethal 5+"
             ],
@@ -335,7 +335,7 @@ window.KT_HEARTHKYN_SALVAGERS = {
           "3/5",
           [
             [
-              "lethal",
+              "lethal5",
               "致命 5+",
               "Lethal 5+"
             ]
@@ -462,13 +462,8 @@ window.KT_HEARTHKYN_SALVAGERS = {
               "piercing",
               "穿刺 1",
               "Piercing 1"
-            ],
-            [
-              "beam",
-              "射線*",
-              "Beam*"
             ]
-          ]
+          ], ["beam"]
         ],
         [
           "高能雷射自動步槍",
@@ -625,7 +620,7 @@ window.KT_HEARTHKYN_SALVAGERS = {
           "4/6",
           [
             [
-              "lethal",
+              "lethal5",
               "致命 5+",
               "Lethal 5+"
             ]
