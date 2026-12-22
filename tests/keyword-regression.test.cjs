@@ -283,11 +283,27 @@ check('Hearthkyn English-source updates and full rule sections are present',()=>
  assert.match(t.operatives.find(x=>x.id==='lugger').abilities[0][1],/額外選擇一項裝備/);
  for(const op of t.operatives)assert.ok(fs.existsSync(path.join(__dirname,'..',op.image)));
 });
-check('Hearthkyn Lugger unlocks fifth equipment option',()=>{
- const fn=functionSource('battleEquipmentLimit');
- assert.match(fn,/rosterTeam\(side\)==="hs"/);
- assert.match(fn,/includes\("lugger"\)/);
+check('extra equipment operatives unlock a fifth option, limited for the Spectre Guide',()=>{
+ const box={};vm.createContext(box);
+ vm.runInContext(code.match(/const EXTRA_EQUIPMENT=\{[\s\S]*?\n\};/)[0]
+  +';var T,battleDraft,battleEquipmentDraft;function rosterTeam(){return T}function battleEquipmentConfig(){return null}function battleEquipmentEntries(){return battleEquipmentDraft.my.map(key=>({key}))}'
+  +['extraEquipment','battleEquipmentLimit','battleEquipmentError'].map(n=>functionSource(n)).join('\n'),box);
+ const limit=(team,...ops)=>{Object.assign(box,{t:team,o:ops});return vm.runInContext('T=t;battleDraft={my:Array.from(o),enemy:[],enemySkipped:true};battleEquipmentLimit("my")',box)};
+ for(const [team,id] of [['hs','lugger'],['dw','watch-sergeant'],['spectre','guide']]){
+  assert.equal(limit(team,id),5,team);assert.equal(limit(team,'other'),4,team);assert.equal(limit('pm',id),4,id);
+ }
+ const err=(team,id,list)=>{limit(team,id);box.l=list;return vm.runInContext('battleEquipmentDraft={my:Array.from(l)};battleEquipmentError()',box)};
+ const four=['e:a','e:b','e:c','e:d'];
+ assert.equal(err('spectre','guide',four),'');
+ assert.notEqual(err('spectre','guide',[...four,'ue:mines']),'');
+ for(const key of ['ammo-cache','razor-wire','light-barricades','heavy-barricade','ladders','portable-barricade'])assert.equal(err('spectre','guide',[...four,'ue:'+key]),'',key);
+ assert.notEqual(err('spectre','other',[...four,'ue:ladders']),'');
+ assert.equal(err('hs','lugger',[...four,'ue:mines']),'');
+ // every key in the restricted list must exist in the universal equipment data
+ const universal=fs.readFileSync(path.join(__dirname,'..','data/universal_equipment.js'),'utf8');
+ for(const key of vm.runInContext('EXTRA_EQUIPMENT.spectre.only',box))assert.ok(universal.includes('"'+key.slice(3)+'"'),key);
 });
+
 check('Hearthkyn loadout picker persists selected weapon indices',()=>{
  assert.match(functionSource('confirmBattlePicker'),/hsConfiguredWeapons\(op,picker\.ranged,picker\.meleeHs\)/);
  assert.match(functionSource('battlePickerPreviewIndices'),/hsConfiguredWeapons\(op,picker\.ranged,picker\.meleeHs\)/);
@@ -580,6 +596,46 @@ check('match operative cards resolve weapon rules through their own team',()=>{
  const fn=functionSource('showRosterSide');
  assert.match(fn,/S\.team=teamId/);
  assert.match(fn,/finally\{S\.team=referenceTeam\}/);
+});
+
+check('Spectre Squad is registered, complete and matches the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.ok(index.includes('<option value="spectre">魅影小隊</option>'));
+ assert.ok(code.includes('spectre: window.KT_SPECTRE_SQUAD')&&code.includes('"spectre":["infiltration","recon"]'));
+ const sandbox={window:{}};vm.createContext(sandbox);
+ for(const f of ['spectre_squad','choice_options'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_SPECTRE_SQUAD));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length,t.operatives.length],[2,4,4,4,12]);
+ for(const o of t.operatives){
+  const expected=o.id==='vox-relay-beacon'?'1 0 5 3':'2 6 5 '+(o.id==='veteran-sergeant'?9:8);
+  assert.equal(o.stats.match(/\d+/g).join(' '),expected,o.id);
+  assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+ }
+ assert.match(t.ploys.find(x=>x[0]==='ambushing-volley')[3],/直到該次激活結束/);
+ const signal=t.operatives.find(o=>o.id==='vox-relay-beacon').abilities.find(a=>a[0]==='傳訊 1AP')[1];
+ assert.ok(signal.includes('6"')&&!signal.includes('可見'),'the beacon needs range only, not visibility');
+ assert.equal(sandbox.window.KT_WEAPON_PROFILES['spectre-sniper-overwatch'].dmg,'3/3');
+});
+
+check('Spectre Squad roster limits and weapon options are enforced',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/spectre_squad.js'),'utf8'),sandbox);
+ const box={ops:sandbox.window.KT_SPECTRE_SQUAD.operatives};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "spectre"}function rosterOps(){return ops}'
+  +['rosterRule','selectedCount','rosterError','wkOptions'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const base=['veteran-sergeant','vox-relay-beacon'],troop=n=>Array(n).fill('trooper');
+ assert.equal(err([...base,...troop(9)]),'');
+ assert.equal(err([...base,'field-medicae','grenadier','guide','gunner','heavy-gunner','loader','sharpshooter','stub-gunner','vox-operator']),'');
+ assert.notEqual(err([...base,'gunner','gunner',...troop(7)]),'');
+ assert.notEqual(err([...base,...troop(8)]),'');
+ assert.notEqual(err(['veteran-sergeant',...troop(10)]),'');
+ for(const o of box.ops){
+  const names=JSON.parse(vm.runInContext(`JSON.stringify((wkOptions("my",ops.find(o=>o.id==="${o.id}"))||[]).map(x=>[x.label,[...new Set(x.indices.map(i=>ops.find(o=>o.id==="${o.id}").weapons[i][0].split("（")[0]))].sort()]))`,box));
+  const rifles=o.weapons.some(w=>w[0]==='激光步槍');
+  assert.equal(names.length,rifles||o.id==='gunner'?2:0,o.id);
+  for(const [label,equipped] of names)assert.deepEqual(equipped,[label,'槍托'].sort(),o.id);
+ }
 });
 
 console.log(`\n${count} keyword regression checks passed`);

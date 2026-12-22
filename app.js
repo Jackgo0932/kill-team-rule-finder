@@ -359,9 +359,10 @@ function loadData(){
     gm: window.KT_GOREMONGERS,
     hs: window.KT_HEARTHKYN_SALVAGERS,
     lotd: window.KT_LEGION_OF_THE_DAMNED,
-    nobz: window.KT_NOBZ_MOB
+    nobz: window.KT_NOBZ_MOB,
+    spectre: window.KT_SPECTRE_SQUAD
   };
-  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd || !TEAMS.nobz) {
+  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd || !TEAMS.nobz || !TEAMS.spectre) {
     throw new Error("Team data scripts did not load.");
   }
   KW = Object.fromEntries(KEYWORDS.map(x=>[x[0],{id:x[0],name:x[1],en:x[2],text:x[3]}]));
@@ -731,7 +732,7 @@ function items(){
     const rows=KILL_OP.table.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
     a.push({kind:"Kill Op",id:"ko:kill-op",s:KILL_OP,html:`<div class="card">${star("ko:kill-op")}<h3>${esc(KILL_OP.zh)} <span class="meta">${esc(KILL_OP.title)}</span></h3><div class="body">${esc(KILL_OP.body)}<div class="kill-table-wrap"><table class="kill-table"><thead><tr><th>敵方起始特工</th><th>等級 1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div><div class="rule-supplement"><b>規則補充</b><br>${esc(KILL_OP.note)}</div></div></div>`});
   }
-  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"],"nobz":["seek","security"]};
+  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"],"nobz":["seek","security"],"spectre":["infiltration","recon"]};
   const allowedTac=S.view==="team"?(TAC_ARCHETYPES[S.team]||[]):["recon","security","seek","infiltration"];
   TAC_OPS.filter(x=>allowedTac.includes(x[0])).forEach(x=>a.push({kind:"Tac Ops",id:"to:"+x[3],s:x,html:`<div class="card">${star("to:"+x[3])}<h3>${esc(x[4])} <span class="meta">${esc(x[5])}</span></h3><div class="meta">${esc(x[1])} · Tac Op</div><div class="body"><b>揭示：</b>${esc(x[6])}<br><br>${x[7]!=="—"?`<b>規則／行動：</b>${esc(x[7])}<br><br>`:""}<b>得分：</b>${esc(x[8])}${x[9]?`<div class="rule-supplement"><b>規則補充</b><br>${esc(x[9])}</div>`:""}</div></div>`}));
   UNIVERSAL_EQUIPMENT.forEach(x=>a.push({kind:"通用裝備",id:"ue:"+x[0],s:x,html:`<div class="card equipment-card">${star("ue:"+x[0])}<div class="equipment-card-head"><h3>${esc((x[3]?x[3]+" ":"")+x[1])}</h3></div><div class="meta">${esc(x[2])} · 通用裝備</div>${sharedEquipmentDescription("ue",x[0],S.team,"dictionary")}</div>`}));
@@ -1079,7 +1080,8 @@ const TEAM_ROSTER_RULES={
  "aod":{leader:["captain","assault-sergeant","intercessor-sergeant"],slots:5,allowed:["grenadier","assault-warrior","heavy-gunner","intercessor-gunner","intercessor-warrior","eliminator"],repeat:["assault-warrior","intercessor-warrior"]},
  "dw":{slots:5,allowed:["watch-sergeant","aegis","blademaster","bombard","breacher","demolisher","disruptor","gunner","headtaker","horde-slayer","marksman"],repeat:[],groupCaps:[{ids:["bombard","breacher","horde-slayer"],max:1}],note:"從守望軍士及各類老兵中任選 5 名，不強制選守望軍士；同職位不可重複，重裝型裝甲特工最多 1 名。"},
  "lotd":{fixed:{sergeant:1},slots:7,allowed:["gunner","ancient","incinerator","spectral"],repeat:["spectral"],note:"固定 1 名咒縛軍士，另選 7 名；只有咒縛詭影可以重複。戰鬥開始前只有軍士和另 1 名特工正常部署，其餘進入預備隊。"},
- "nobz":{fixed:{"killa-boss":1,"bomb-grot":1,"gun-grot":1,"knife-grot":1},slots:4,allowed:["boss-nob","dakka-boss","hacka-boss","klaw-boss","klobber-boss","skorcha-boss"],repeat:["boss-nob"],note:"固定殺戮頭目與 3 名地精（炸彈、槍、刀），另選 4 名；只有強蠻人頭目可以重複。"}
+ "nobz":{fixed:{"killa-boss":1,"bomb-grot":1,"gun-grot":1,"knife-grot":1},slots:4,allowed:["boss-nob","dakka-boss","hacka-boss","klaw-boss","klobber-boss","skorcha-boss"],repeat:["boss-nob"],note:"固定殺戮頭目與 3 名地精（炸彈、槍、刀），另選 4 名；只有強蠻人頭目可以重複。"},
+ "spectre":{fixed:{"veteran-sergeant":1,"vox-relay-beacon":1},slots:9,allowed:["field-medicae","grenadier","guide","gunner","heavy-gunner","loader","sharpshooter","stub-gunner","trooper","vox-operator"],repeat:["trooper"],note:"固定老兵軍士與通訊中繼信標，另選 9 名；只有士兵可以重複。編入引導手時，可額外選擇 1 項彈藥儲備或裝備地形。"}
 };
 function rosterRule(side){return TEAM_ROSTER_RULES[rosterTeam(side)]||null}
 function fixedIds(rule){return Object.entries(rule.fixed||{}).flatMap(([id,n])=>Array(n).fill(id))}
@@ -1240,6 +1242,11 @@ function wkOptions(side,op){
   ];
   if(op.id==="boss-nob")return pairs([{key:"kombi",label:"複合火箭槍",indices:[0,1]},{key:"shoota",label:"自製射槍",indices:[2]}],[{key:"choppa",label:"自製砍刀",indices:[3]},{key:"klaw",label:"動力爪",indices:[4]}]);
   if(op.id==="klobber-boss")return [{key:"kombi",label:"複合火箭槍＋粉碎棍",indices:[0,1,3]},{key:"shoota",label:"自製射槍＋粉碎棍",indices:[2,3]}];
+  return null;
+ }
+ if(rosterTeam(side)==="spectre"){
+  if(["field-medicae","grenadier","guide","trooper","vox-operator"].includes(op.id))return [{key:"rifle",label:"激光步槍",indices:[1,2]},{key:"carbine",label:"激光卡賓槍",indices:[0,2]}];
+  if(op.id==="gunner")return [{key:"melta",label:"熱熔槍",indices:[0,3]},{key:"plasma",label:"等離子槍",indices:[1,2,3]}];
   return null;
  }
  if(rosterTeam(side)!=="wk")return null;
@@ -1774,7 +1781,7 @@ function battleWeaponValidationError(){
     if(!opts.some(o=>o.indices.length===chosen.length&&o.indices.every(j=>chosen.includes(j))))return `${side==="my"?"我方":"敵方"} ${op.name} 武器配置不合法。`;
    }
   }
-  if(["ks","lotd","nobz"].includes(rosterTeam(side))){
+  if(["ks","lotd","nobz","spectre"].includes(rosterTeam(side))){
    for(let i=0;i<battleDraft[side].length;i++){
     const op=rosterOps(side).find(o=>o.id===battleDraft[side][i]);
     if(!op)continue;
@@ -1974,15 +1981,26 @@ function battleEquipmentEntries(side){
 function battleEquipmentConfig(side,entry){
  return EQUIPMENT_SELECTION_CONFIG[`${rosterTeam(side)}:${entry.key}`]||EQUIPMENT_SELECTION_CONFIG[entry.key]||null;
 }
+// Operatives that grant one additional equipment option, and what that option may be.
+const EXTRA_EQUIPMENT={
+ dw:{id:"watch-sergeant",note:"守望軍士「適應性軍火庫」：額外 +1 項裝備。"},
+ hs:{id:"lugger",note:"搬運士「裝備齊全」：額外 +1 項裝備。"},
+ spectre:{id:"guide",note:"引導手「有所準備的殺戮區」：額外 +1 項，但必須是彈藥儲備或裝備地形。",only:["ue:ammo-cache","ue:razor-wire","ue:light-barricades","ue:heavy-barricade","ue:ladders","ue:portable-barricade"]}
+};
+function extraEquipment(side){
+ const extra=EXTRA_EQUIPMENT[rosterTeam(side)];
+ return extra&&(battleDraft?.[side]||[]).includes(extra.id)?extra:null;
+}
 function battleEquipmentLimit(side){
- // Deathwatch Watch Sergeant: Adaptive Armoury grants one additional equipment option.
- return (rosterTeam(side)==="dw"&&(battleDraft?.[side]||[]).includes("watch-sergeant")) || (rosterTeam(side)==="hs"&&(battleDraft?.[side]||[]).includes("lugger")) ? 5 : 4;
+ return extraEquipment(side)?5:4;
 }
 function battleEquipmentError(){
  for(const side of ["my","enemy"]){
   if(side==="enemy"&&battleDraft.enemySkipped)continue;
   const list=battleEquipmentDraft?.[side]||[];
   if(list.length>battleEquipmentLimit(side))return `${side==="my"?"我方":"敵方"}最多可選擇 ${battleEquipmentLimit(side)} 項裝備。`;
+  const extra=extraEquipment(side);
+  if(extra?.only&&list.length===battleEquipmentLimit(side)&&!list.some(key=>extra.only.includes(key)))return `${side==="my"?"我方":"敵方"}選滿 5 項時，至少要有 1 項是彈藥儲備或裝備地形（鐵絲網、掩體、爬梯）。`;
   const available=new Map(battleEquipmentEntries(side).map(e=>[e.key,e]));
   for(const key of list){
    const entry=available.get(key);
@@ -2167,7 +2185,7 @@ function battleEquipmentSide(side){
  const tabs=[["all","全部"],["e","陣營"],["ue","通用"],["selected",`已選 ${chosen.length}`]];
  return `<section class="battle-review-side battle-equipment-side"><div class="battle-equipment-heading"><h3>${side==="my"?"我方":"敵方"}裝備 · ${esc(TEAMS[rosterTeam(side)]?.name||"")}</h3><strong class="battle-equipment-counter ${chosen.length===limit?"full":""}">${chosen.length} / ${limit}</strong></div>
  <div class="battle-equipment-progress" aria-label="已選 ${chosen.length} 項，最多 ${limit} 項"><span style="width:${chosen.length/limit*100}%"></span></div>
- <p class="battle-equipment-help">最多 ${limit} 項，可少選；點選卡片加入或移除。${limit===5?"守望軍士「適應性軍火庫」：額外 +1 項裝備。":""}${incomplete.length?`<strong>還有 ${incomplete.length} 項內部選項未完成。</strong>`:""}</p>
+ <p class="battle-equipment-help">最多 ${limit} 項，可少選；點選卡片加入或移除。${esc(extraEquipment(side)?.note||"")}${incomplete.length?`<strong>還有 ${incomplete.length} 項內部選項未完成。</strong>`:""}</p>
  <div class="battle-equipment-filters" role="group" aria-label="${side==="my"?"我方":"敵方"}裝備篩選">${tabs.map(([id,label])=>`<button type="button" class="battle-equipment-filter ${filter===id?"active":""}" aria-pressed="${filter===id}" onclick="setBattleEquipmentFilter('${side}','${id}')">${label}</button>`).join("")}</div>
  <div class="battle-equipment-options">${filtered.length?filtered.map(e=>{
  const active=chosen.includes(e.key),cfg=battleEquipmentConfig(side,e),counts=battleEquipmentOptionsDraft[side][e.key]||{},total=equipmentOptionTotal(counts);
@@ -2192,7 +2210,7 @@ function renderBattleSetup(){
   const d=battleDraft,side=d.step===1?"my":"enemy";
   if(d.step===0)return `<div class="battle-setup"><h2>① 選擇本場雙方小隊</h2><p>在這裡決定雙方小隊。進入下一步後就鎖定；若要修改，請按「上一步」回來。</p><div class="battle-team-picker-grid">${battleTeamPicker("my")}${battleTeamPicker("enemy")}</div><button onclick="battleSetupNext()">確認小隊，下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   if(d.step===3){
-    return `<div class="battle-setup"><h2>④ 選擇本場裝備</h2><p>每方一般最多四項；死亡守望編隊包含守望軍士時可選五項。通用手雷等裝備需要完成內部選項。此步驟不會修改原本規則查詢頁的裝備清單。</p><div class="battle-review-grid">${battleEquipmentSide("my")}${battleEquipmentSide("enemy")}</div><div id="battleEquipmentDialogRoot"></div>${battleEquipmentError()?`<p class="battle-validation">${esc(battleEquipmentError())}</p>`:""}<button onclick="battleSetupBack()">上一步</button> <button onclick="battleSetupNext()" ${battleEquipmentError()?"disabled":""}>下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
+    return `<div class="battle-setup"><h2>④ 選擇本場裝備</h2><p>每方一般最多四項；部分特工（例如守望軍士、搬運士、引導手）可讓你多選一項。通用手雷等裝備需要完成內部選項。此步驟不會修改原本規則查詢頁的裝備清單。</p><div class="battle-review-grid">${battleEquipmentSide("my")}${battleEquipmentSide("enemy")}</div><div id="battleEquipmentDialogRoot"></div>${battleEquipmentError()?`<p class="battle-validation">${esc(battleEquipmentError())}</p>`:""}<button onclick="battleSetupBack()">上一步</button> <button onclick="battleSetupNext()" ${battleEquipmentError()?"disabled":""}>下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   }
   if(d.step===4){
     return `<div class="battle-setup"><h2>⑤ 確認本場編隊與裝備</h2><p>已檢查基本編成條件。${[rosterTeam("my"),rosterTeam("enemy")].includes("xv26")?"XV26 已檢查主武器二選一及融合砲最多兩把。":""}${[rosterTeam("my"),rosterTeam("enemy")].includes("aod")?"死亡天使已檢查目前支援的仲裁者步槍及軍士近戰武器選擇。":""}尚未支援的武器及特殊限制仍須依「編成規則」核對。</p>
