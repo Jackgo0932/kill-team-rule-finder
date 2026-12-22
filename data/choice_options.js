@@ -10,11 +10,6 @@ window.KT_CHOICE_OPTIONS = {
     ["突擊條令","進行近戰或反擊時，該武器擁有[[balanced|平衡]]。"]
   ],
 
-  "pm:ploy2:virulent": [
-    ["直接施毒","選擇位於該特工 3\" 內，或位於其 7\" 內且可見的敵方特工；若尚未擁有己方毒素指示物，令其獲得一枚。"],
-    ["擲骰施毒","擲 2D6；若結果為 7+，選擇位於該特工 7\" 內的敵方特工；若尚未擁有己方毒素指示物，令其獲得一枚。"]
-  ],
-
 
   "dw:ploy:mission-tactics": [
     ["隱匿","每當己方死亡守望特工對擁有隱匿命令的敵方特工進行射擊、近戰或反擊時，其武器擁有[[balanced|平衡]]。"],
@@ -55,8 +50,7 @@ window.KT_WEAPON_PROFILES = {
       ["blast", "爆炸 2\"", "Blast 2\""],
       "saturate",
       "severe",
-      "poison",
-      "toxic"
+      "poison"
     ]
   }
 };
