@@ -690,7 +690,7 @@ function opsMapView(z,index){
 }
 function opsTerrainCard(z){
   const id="ao:terrain:"+z.id;
-  return `<div class="card">${star(id)}<h3>${esc(z.zh)}地形規則</h3><div class="meta">${esc(z.en)} · Terrain Rules</div><div class="body">${z.terrain.map(([code,zh,en,rules])=>`<div class="ops-terrain"><b>${code?esc(code)+"　":""}${esc(zh)}</b> <span class="meta">${esc(en)}</span><ul>${rules.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div></div>`;
+  return `<div class="card">${star(id)}<h3>${esc(z.zh)}地形規則</h3><div class="meta">${esc(z.en)} · Terrain Rules</div><div class="body">${z.terrain.map(([code,zh,en,rules])=>`<div class="ops-terrain"><b>${code?esc(code)+"　":""}${esc(zh)}</b> <span class="meta">${esc(en)}</span><ul>${rules.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}<div class="rule-supplement">天花板、封閉、不重要、暴露等類型的說明，請見「核心規則」或搜尋「地形類型」。</div></div></div>`;
 }
 function showOpsMap(button,index){
   const card=button.closest(".ops-map-card"),z=OPS_MAPS.find(x=>x.id===card?.dataset.opsZone);

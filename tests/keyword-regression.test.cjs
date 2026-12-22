@@ -263,7 +263,6 @@ check('strategic gambit filtering works on real roster values',()=>{
  const rows=mock.teamStrategicGambits(team,'my');
  assert.deepEqual(Array.from(rows,r=>r.name),['Team','A','Flag']);
 });
-console.log(`\n${count} keyword regression checks passed`);
 check('Hearthkyn Salvagers team is registered in browse and roster',()=>{
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.match(index,/value="hs">爐心打撈者/);
@@ -394,3 +393,27 @@ check('service worker caches every script, stylesheet and team image',()=>{
  }
  assert.deepEqual([...new Set(used)].filter(f=>!shell.includes(f)),[]);
 });
+
+check('terrain types used by maps and equipment have core rule entries',()=>{
+ const sandbox={window:{}};vm.createContext(sandbox);
+ for(const f of ['core_rules','ops_maps','universal_equipment'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
+ const rules=sandbox.window.KT_CORE_RULES;
+ assert.equal(new Set(rules.map(x=>x[0])).size,rules.length,'duplicate core rule id');
+ const byId=Object.fromEntries(rules.map(x=>[x[0],x]));
+ const types={heavy:'重型',light:'輕型',blocking:'封閉',accessible:'可穿越',insignificant:'不重要',exposed:'暴露',ceiling:'天花板',barred:'設柵'};
+ for(const [id,zh] of Object.entries(types)){
+  assert.equal(byId['terrain-'+id]?.[1],zh+'地形');
+  assert.match(byId['terrain-'+id][2],/^地形類型：/);
+ }
+ const vantage=byId['vantage-shooting-down'][2];
+ assert.match(vantage,/低 2"，遠程武器獲得精準 1；若至少低 4"，改為精準 2/);
+ assert.match(vantage,/忽略與射手或目標所在制高地形相連的重型地形/);
+ const known=[...Object.values(types),'制高','帶電','遮擋'];
+ const hive=sandbox.window.KT_OPS_MAPS.find(z=>z.id==='hivesprawl');
+ for(const [code,,,lines] of hive.terrain)if(code)for(const line of lines)assert.ok(known.some(x=>line.includes(x)),line);
+ // Official Chinese terms: Blocking terrain is 封閉; razor wire's Obstructing is 阻擋.
+ assert.match(sandbox.window.KT_UNIVERSAL_EQUIPMENT.find(x=>x[0]==='razor-wire').join(),/阻擋（Obstructing）/);
+ assert.doesNotMatch(JSON.stringify(sandbox.window.KT_OPS_MAPS),/阻擋/);
+});
+
+console.log(`\n${count} keyword regression checks passed`);
