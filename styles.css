@@ -1156,3 +1156,13 @@ button.battle-equipment-keyword.term-link:hover,button.battle-equipment-keyword.
 }
 
 .tracker-lugger-bonus{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}.tracker-lugger-bonus span{flex:1;min-width:170px}.tracker-lugger-bonus button{white-space:nowrap}
+.match-mission{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:12px 0}
+.match-mission h3{margin:0 0 8px}
+.mission-options label{display:block;margin-top:6px}
+.mission-options select{max-width:100%;margin-left:6px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:inherit;font:inherit;font-size:13px}
+.mission-options small,.mission-empty{display:block;margin-top:8px;color:var(--muted)}
+.mission-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.mission-actions button{border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--panel2);color:inherit;font:inherit;cursor:pointer}
+.mission-actions .mission-draw{background:#e85d2a;border-color:#e85d2a;color:#fff;font-weight:700}
+.mission-result{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.mission-result .ops-map{max-width:620px}

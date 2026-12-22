@@ -416,4 +416,47 @@ check('terrain types used by maps and equipment have core rule entries',()=>{
  assert.doesNotMatch(JSON.stringify(sandbox.window.KT_OPS_MAPS),/阻擋/);
 });
 
+check('December 2026 rules updates are reflected in team data',()=>{
+ const read=f=>fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8');
+ assert.match(read('celestian_insidiants'),/每個轉折點最多忽略 1 枚攻擊骰；每場戰鬥最多 2 枚/);
+ assert.match(read('deathwatch'),/破片砲（彈頭）[^\n]*"rending"/);
+ assert.match(read('deathwatch'),/不具有帝國關鍵字的特工[^"]*ceaseless[^"]*不具有混沌關鍵字[^"]*relentless/);
+ assert.match(read('murderwing'),/若在衝鋒行動中推進，該行動的移動上限不能高於 7/);
+ assert.match(read('universal_equipment'),/有效目標，改為 2\+/);
+ assert.doesNotMatch(read('angels_of_death'),/3 點或更多普通傷害/);
+});
+
+check('random match mission respects the chosen killzones and Crit Op group',()=>{
+ const store={};
+ const sandbox={window:{},Math:Object.create(Math),confirm:()=>true,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}}};
+ vm.createContext(sandbox);
+ for(const f of ['approved_ops','mission_ops','ops_maps'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
+ vm.runInContext('var OPS_MAPS=window.KT_OPS_MAPS,CRIT_OPS=window.KT_CRIT_OPS,APPROVED_OPS=window.KT_APPROVED_OPS,MISSION_KEY="k",matchMission=null,battleDraft=null;function ensureMatchTracker(){return {tp:1,log:[]}}function refreshMatchMission(){}'+['ensureMatchMission','saveMatchMission','drawOther','missionSummary','drawMatchMission','toggleMissionZone','setMissionGroup'].map(functionSource).join('\n'),sandbox);
+ const run=code=>vm.runInContext(code,sandbox),state=()=>JSON.parse(store.k);
+ const groups=JSON.parse(run('JSON.stringify(APPROVED_OPS.critGroups)'));
+ assert.deepEqual(groups.flat().sort(),JSON.parse(run('JSON.stringify(CRIT_OPS.map(x=>x[0]))')).sort());
+ const maps=new Set(),crits=new Set();
+ for(let i=0;i<3000;i++){
+  const before=i?state():{};
+  run('drawMatchMission("all")');
+  const now=state();
+  assert.ok(now.zone!==before.zone||now.map!==before.map,'redraw must change the map');
+  assert.notEqual(now.crit,before.crit);
+  maps.add(now.zone+now.map);crits.add(now.crit);
+ }
+ assert.equal(maps.size,24);assert.equal(crits.size,9);
+ for(const id of ['armageddon','tomb-world','hivesprawl'])run(`toggleMissionZone("${id}")`);
+ run('toggleMissionZone("volkus")');
+ assert.deepEqual(state().zones,['volkus'],'the last killzone cannot be switched off');
+ run('setMissionGroup("2")');
+ for(let i=0;i<50;i++){run('drawMatchMission("all")');assert.equal(state().zone,'volkus');assert.ok(groups[1].includes(state().crit))}
+ const kept=state();
+ run('drawMatchMission("crit")');assert.equal(state().map,kept.map);assert.notEqual(state().crit,kept.crit);
+ const crit=state().crit;
+ run('drawMatchMission("map")');assert.equal(state().crit,crit);assert.notEqual(state().map,kept.map);
+ assert.match(run('missionSummary()'),/沃爾庫斯殺戮區 地圖 [1-6] · /);
+ store.k='{"zones":["gone"],"zone":"gone","map":9,"crit":"gone","group":7}';run('matchMission=null');
+ assert.equal(run('missionSummary()'),'','stale saved data is discarded');
+});
+
 console.log(`\n${count} keyword regression checks passed`);
