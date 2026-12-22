@@ -272,7 +272,7 @@ const NAV_GROUPS={
   all:{
     "全部":[],
     "核心規則":["核心","武器規則"],
-    "Approved Ops 2025":["對戰流程","Crit Ops","Kill Op","Tac Ops","地圖"],
+    "Approved Ops 2026":["對戰流程","Crit Ops","Kill Op","Tac Ops","地圖"],
     "裝備":["通用裝備","陣營裝備"],
     "小隊":["小隊資訊","陣營規則","戰略計謀","交戰計謀","特工"]
   },
@@ -652,11 +652,11 @@ function items(){
   KEYWORDS.filter(x=>!factionOnlyWeaponRuleIds.has(x[0])).forEach(x=>a.push({kind:"武器規則",id:"k:"+x[0],s:x,html:`<div class="card">${star("k:"+x[0])}<h3>${esc(x[1])} <span class="meta">${esc(x[2])}</span></h3><div class="body">${esc(x[3])}</div></div>`}));
   if(APPROVED_OPS.flow?.length){
     const steps=APPROVED_OPS.flow.map((x,i)=>`<div class="approved-step"><span class="approved-step-num">${i+1}</span><div><b>${esc(x[0])}</b><div>${esc(x[1])}</div></div></div>`).join("");
-    a.push({kind:"對戰流程",id:"ao:game-sequence",s:APPROVED_OPS.flow,html:`<div class="card">${star("ao:game-sequence")}<h3>Approved Ops 2025 對戰流程</h3><div class="meta">Game Sequence · 桌邊速查</div><div class="body approved-flow">${steps}</div></div>`});
+    a.push({kind:"對戰流程",id:"ao:game-sequence",s:APPROVED_OPS.flow,html:`<div class="card">${star("ao:game-sequence")}<h3>Approved Ops 2026 對戰流程</h3><div class="meta">Game Sequence · 桌邊速查</div><div class="body approved-flow">${steps}</div></div>`});
   }
   if(APPROVED_OPS.maps?.length){
     const maps=APPROVED_OPS.maps.map(x=>`<div class="map-set"><div><b>${esc(x[0])}</b><div class="meta">${esc(x[2])}</div></div><span class="map-count">${x[1]} 張</span></div>`).join("");
-    a.push({kind:"地圖",id:"ao:maps",s:APPROVED_OPS.maps,html:`<div class="card">${star("ao:maps")}<h3>Approved Ops 2025 可用地圖</h3><div class="meta">Recommended Terrain Layouts</div><div class="body"><div class="map-sets">${maps}</div><div class="rule-supplement"><b>地圖說明</b><br>${esc(APPROVED_OPS.mapNote)}</div></div></div>`});
+    a.push({kind:"地圖",id:"ao:maps",s:APPROVED_OPS.maps,html:`<div class="card">${star("ao:maps")}<h3>Approved Ops 2026 可用地圖</h3><div class="meta">Recommended Terrain Layouts</div><div class="body"><div class="map-sets">${maps}</div><div class="rule-supplement"><b>地圖說明</b><br>${esc(APPROVED_OPS.mapNote)}</div></div></div>`});
   }
   CRIT_OPS.forEach(x=>a.push({kind:"Crit Ops",id:"co:"+x[0],s:x,html:`<div class="card">${star("co:"+x[0])}<h3>${esc(x[2])} <span class="meta">${esc(x[1])}</span></h3><div class="meta">Crit Op${x[3]!=="—"?" · "+esc(x[3]):""}</div><div class="body"><b>規則／行動：</b>${esc(x[4])}<br><br><b>得分：</b>${esc(x[5])}</div></div>`}));
   if(KILL_OP){
@@ -706,10 +706,10 @@ const FLOW_TERMS={
   "kill-op":["Kill Op","透過殘廢敵方特工取得 VP 的任務目標。"],
   "tac-op":["Tac Op","依殺戮小隊可用的任務原型秘密選擇的戰術任務。"],
   "primary-op":["Primary Op","第 1 轉折點秘密選擇 Crit Op、Kill Op 或 Tac Op 其中一項。戰鬥結束時公開，並依該項已取得的 VP 追加分數。"],
-  "vp":["VP／勝利點數","Victory Points。用來決定戰鬥勝負的分數；Approved Ops 2025 中 Crit Op、Kill Op、Tac Op 各自有取得上限。"],
+  "vp":["VP／勝利點數","Victory Points。用來決定戰鬥勝負的分數；Approved Ops 2026 中 Crit Op、Kill Op、Tac Op 各自有取得上限。"],
   "cp":["CP／指揮點數","Command Points。主要用來使用戰略計謀與交戰計謀。"],
   "initiative":["先手權","決定戰略階段與交戰階段中由哪位玩家先開始處理相關步驟。"],
-  "initiative-card":["先手調整卡","Approved Ops 2025 用來調整後續先手骰結果的卡片。"],
+  "initiative-card":["先手調整卡","Approved Ops 2026 用來調整後續先手骰結果的卡片。"],
   "deployment-zone":["部署區","戰鬥開始時部署己方特工的指定區域。"],
   "archetype":["任務原型","決定一支殺戮小隊可以選擇哪些 Tac Op 的分類。"],
   "operative":["特工","殺戮小隊中的單個模型／作戰單位。"],
@@ -795,7 +795,7 @@ function flowSection(id,title,sub,bodyFactory){
 function renderFlow(){
   FLOW_TERM_SEQ=0;
   FLOW_RULE_SEQ=0;
-  const setup=flowSection("ao-setup","1. 設置戰鬥","Approved Ops 2025 · 開始選人前",
+  const setup=flowSection("ao-setup","1. 設置戰鬥","Approved Ops 2026 · 開始選人前",
     ()=>flowStep("1","選擇殺戮小隊",()=>`${flowTerm("kill-team","殺戮小隊")}：雙方確認本場使用的小隊。`)+
     flowStep("2","設置殺戮區",()=>`決定${flowTerm("killzone","殺戮區")}並設置地形，確認各地形的類型與規則。`)+
     flowStep("3",()=>`決定共同的 ${flowTerm("crit-op","Crit Op")}`,()=>`設置任務要求的目標標識。除 Bheta-Decima 外，目標標識通常設置在${flowTerm("killzone","殺戮區")}地面。`)+
@@ -815,7 +815,7 @@ function renderFlow(){
     flowStep("4","所有部署特工給予隱匿命令",()=>`${flowRule("conceal","隱匿命令")}`)
   );
   const play=flowSection("ao-play","4. 進行戰鬥","TP1 → TP4 都重複這個大循環",
-    ()=>flowStep("1","每個轉折點先決定先手權","雙方擲 D6；平手時不重擲，依目前先手權判定。可依 Approved Ops 2025 的先手卡流程調整結果。")+
+    ()=>flowStep("1","每個轉折點先決定先手權","雙方擲 D6；平手時不重擲，依目前先手權判定。可依 Approved Ops 2026 的先手卡流程調整結果。")+
     flowStep("2","決定先手權並處理先手卡","擲骰勝者決定誰有先手權。第 1～3 轉折點，擲骰的敗者取得與目前轉折點數字相同的先手調整卡；第 4 轉折點不取得。")+
     flowStep("3",()=>`第 1 轉折點：秘密選 ${flowTerm("primary-op","Primary Op")}`,()=>`在戰略博弈時，從 ${flowTerm("crit-op","Crit Op")}／${flowTerm("kill-op","Kill Op")}／${flowTerm("tac-op","Tac Op")} 三者秘密選一個作為 ${flowTerm("primary-op","Primary Op")}，戰鬥結束才公開。`)+
     flowStep("4","進入戰略階段",()=>`${flowRule("strategy-phase","戰略階段")}`)+
@@ -855,7 +855,7 @@ function renderFlow(){
     flowStep("4","雙方都沒有就緒特工","交戰階段結束。")
   );
   document.querySelector("#content").innerHTML=`<div class="flow-page">
-    <div class="flow-hero"><div class="flow-eyebrow">APPROVED OPS 2025 · 完整遊戲流程</div><h2>從設置到結算一路照著走</h2><p>上半部是完整對戰順序；下半部保留遊戲中的常用子流程。2025 版已取消舊版的 Scouting Step。</p></div>
+    <div class="flow-hero"><div class="flow-eyebrow">APPROVED OPS 2026 · 完整遊戲流程</div><h2>從設置到結算一路照著走</h2><p>上半部是完整對戰順序；下半部保留遊戲中的常用子流程。目前版本沒有舊版的 Scouting Step。</p></div>
     <div class="flow-timeline"><span>設置戰鬥</span><i>›</i><span>選特工</span><i>›</i><span>部署</span><i>›</i><span>TP1–4</span><i>›</i><span>結算</span></div>
     <div class="flow-section-label">完整遊戲流程</div>
     <div class="flow-list">${setup}${select}${deploy}${play}${endBattle}</div>
@@ -2071,7 +2071,7 @@ function globalRuleItems(){
   Object.keys(TEAMS).forEach(teamId=>{
    S.team=teamId;
    items().forEach(item=>{
-    const universal=["核心","武器規則","對戰流程","Crit Ops","Kill Op","地圖","通用裝備"].includes(item.kind);
+    const universal=["核心","武器規則","對戰流程","Crit Ops","Kill Op","Tac Ops","地圖","通用裝備"].includes(item.kind);
     const key=item.kind+":"+item.id;
     if(universal&&shared.has(key))return;
     if(universal)shared.add(key);
