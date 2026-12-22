@@ -459,4 +459,22 @@ check('random match mission respects the chosen killzones and Crit Op group',()=
  assert.equal(run('missionSummary()'),'','stale saved data is discarded');
 });
 
+check('full team audit: withdrawn effects are gone and restored conditions stay',()=>{
+ const read=f=>fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8');
+ const gone={plague_marines:[/擲 2D6，若結果為 7\+/],choice_options:[/擲骰施毒/,/"toxic"/],legionary:[/進行近戰或反擊時，敵方特工近戰武器的命中屬性弱化/,/收割者機砲），則改為擁有/,/造成過關鍵傷害/],murderwing:[/此行動視為近戰行動/,/對距離超過 3\\" 的特工而言它處於遮擋/],kasrkin:[/對其可見、就緒且不在敵方控制範圍內/],angels_of_death:[/在本轉折點已執行衝鋒行動後/,/若擲出兩次失敗/],universal_equipment:[/特工可穿過爬梯/]};
+ for(const [f,list] of Object.entries(gone))for(const re of list)assert.doesNotMatch(read(f),re,f);
+ const kept={celestian_insidiants:/只有原目標處於掩護或遮擋，這名特工才有相同狀態/,canoptek_circle:/高度不影響/,hearthkyn_salvagers:/完全位於原位置水平距離等同移動屬性內/,xv26:/已放置在殺戮區/,plague_marines:/一名位於該特工 3\\" 內，或位於其 7\\" 內且對其可見的敵方特工/};
+ for(const [f,re] of Object.entries(kept))assert.match(read(f),re,f);
+});
+
+check('every keyword link in the rule data points at a real rule',()=>{
+ const sandbox={window:{}};vm.createContext(sandbox);
+ const dir=path.join(__dirname,'..','data');
+ for(const f of fs.readdirSync(dir))vm.runInContext(fs.readFileSync(path.join(dir,f),'utf8'),sandbox);
+ const ids=new Set(sandbox.window.KT_WEAPON_RULES.map(x=>x[0])),profiles=sandbox.window.KT_WEAPON_PROFILES;
+ const dead=[];
+ for(const f of fs.readdirSync(dir))for(const m of fs.readFileSync(path.join(dir,f),'utf8').matchAll(/\[\[([a-z0-9:-]+)\|/g))if(!(m[1].startsWith('wp:')?profiles[m[1].slice(3)]:ids.has(m[1])))dead.push(f+':'+m[1]);
+ assert.deepEqual(dead,[]);
+});
+
 console.log(`\n${count} keyword regression checks passed`);
