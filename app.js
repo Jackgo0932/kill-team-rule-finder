@@ -357,9 +357,10 @@ function loadData(){
     rav: window.KT_RAVENERS,
     xv26: window.KT_XV26,
     gm: window.KT_GOREMONGERS,
-    hs: window.KT_HEARTHKYN_SALVAGERS
+    hs: window.KT_HEARTHKYN_SALVAGERS,
+    lotd: window.KT_LEGION_OF_THE_DAMNED
   };
-  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs) {
+  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd) {
     throw new Error("Team data scripts did not load.");
   }
   KW = Object.fromEntries(KEYWORDS.map(x=>[x[0],{id:x[0],name:x[1],en:x[2],text:x[3]}]));
@@ -729,13 +730,13 @@ function items(){
     const rows=KILL_OP.table.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
     a.push({kind:"Kill Op",id:"ko:kill-op",s:KILL_OP,html:`<div class="card">${star("ko:kill-op")}<h3>${esc(KILL_OP.zh)} <span class="meta">${esc(KILL_OP.title)}</span></h3><div class="body">${esc(KILL_OP.body)}<div class="kill-table-wrap"><table class="kill-table"><thead><tr><th>敵方起始特工</th><th>等級 1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div><div class="rule-supplement"><b>規則補充</b><br>${esc(KILL_OP.note)}</div></div></div>`});
   }
-  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"]};
+  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"]};
   const allowedTac=S.view==="team"?(TAC_ARCHETYPES[S.team]||[]):["recon","security","seek","infiltration"];
   TAC_OPS.filter(x=>allowedTac.includes(x[0])).forEach(x=>a.push({kind:"Tac Ops",id:"to:"+x[3],s:x,html:`<div class="card">${star("to:"+x[3])}<h3>${esc(x[4])} <span class="meta">${esc(x[5])}</span></h3><div class="meta">${esc(x[1])} · Tac Op</div><div class="body"><b>揭示：</b>${esc(x[6])}<br><br>${x[7]!=="—"?`<b>規則／行動：</b>${esc(x[7])}<br><br>`:""}<b>得分：</b>${esc(x[8])}${x[9]?`<div class="rule-supplement"><b>規則補充</b><br>${esc(x[9])}</div>`:""}</div></div>`}));
   UNIVERSAL_EQUIPMENT.forEach(x=>a.push({kind:"通用裝備",id:"ue:"+x[0],s:x,html:`<div class="card equipment-card">${star("ue:"+x[0])}<div class="equipment-card-head"><h3>${esc((x[3]?x[3]+" ":"")+x[1])}</h3></div><div class="meta">${esc(x[2])} · 通用裝備</div>${sharedEquipmentDescription("ue",x[0],S.team,"dictionary")}</div>`}));
   t.rules.forEach(x=>{
     const body=(x[0]==="chapter-tactics" && t.chapterTactics)
-      ? `<div class="body"><div class="chapter-tactics-intro">選擇殺戮小隊時，為己方死亡天使特工選擇一個首要和次要戰團戰術在戰鬥中生效；多次選擇相同戰團戰術不會疊加。</div>${ruleOptionGrid(t.chapterTactics,"chapter-tactics")}</div>`
+      ? `<div class="body"><div class="chapter-tactics-intro">${esc(x[2].split("\n◆")[0])}</div>${ruleOptionGrid(t.chapterTactics,"chapter-tactics")}</div>`
       : markedProse(x[2],`rule:${x[0]}`);
     a.push({kind:"陣營規則",id:"r:"+x[0],s:x,html:`<div class="card">${star("r:"+x[0])}<h3>${esc(x[1])}</h3><div class="meta">${esc(t.name)} · 陣營規則</div>${body}</div>`});
   });
@@ -1075,7 +1076,8 @@ const TEAM_ROSTER_RULES={
  "mw":{fixed:{"chaos-lord":1},slots:5,allowed:["champion","curseclaw","depredator","huntmaster","raptor","shrieker","skysear","warp-talon"],repeat:["raptor"],note:"固定 1 名混沌領主，另選 5 名（僅猛禽可重複）。全隊選用等離子手槍、熱熔槍或等離子槍的特工合計最多 2 名。"},
  "pm":{fixed:{champion:1},slots:5,allowed:["bombardier","fighter","heavy","icon","caster","warrior"],repeat:[]},
  "aod":{leader:["captain","assault-sergeant","intercessor-sergeant"],slots:5,allowed:["grenadier","assault-warrior","heavy-gunner","intercessor-gunner","intercessor-warrior","eliminator"],repeat:["assault-warrior","intercessor-warrior"]},
- "dw":{slots:5,allowed:["watch-sergeant","aegis","blademaster","bombard","breacher","demolisher","disruptor","gunner","headtaker","horde-slayer","marksman"],repeat:[],groupCaps:[{ids:["bombard","breacher","horde-slayer"],max:1}],note:"從守望軍士及各類老兵中任選 5 名，不強制選守望軍士；同職位不可重複，重裝型裝甲特工最多 1 名。"}
+ "dw":{slots:5,allowed:["watch-sergeant","aegis","blademaster","bombard","breacher","demolisher","disruptor","gunner","headtaker","horde-slayer","marksman"],repeat:[],groupCaps:[{ids:["bombard","breacher","horde-slayer"],max:1}],note:"從守望軍士及各類老兵中任選 5 名，不強制選守望軍士；同職位不可重複，重裝型裝甲特工最多 1 名。"},
+ "lotd":{fixed:{sergeant:1},slots:7,allowed:["gunner","ancient","incinerator","spectral"],repeat:["spectral"],note:"固定 1 名咒縛軍士，另選 7 名；只有咒縛詭影可以重複。戰鬥開始前只有軍士和另 1 名特工正常部署，其餘進入預備隊。"}
 };
 function rosterRule(side){return TEAM_ROSTER_RULES[rosterTeam(side)]||null}
 function fixedIds(rule){return Object.entries(rule.fixed||{}).flatMap(([id,n])=>Array(n).fill(id))}
@@ -1221,6 +1223,11 @@ function wkOptions(side,op){
    {key:"gauss",label:"雙聯高斯收割砲",indices:[1,2,3]},
    {key:"phase",label:"跨維隔振器",indices:[0,3]}
   ];
+  return null;
+ }
+ if(rosterTeam(side)==="lotd"){
+  if(op.id==="sergeant")return [{key:"blade",label:"爆矢手槍＋焰燃之劍",indices:[0,3]},{key:"plasma",label:"等離子手槍＋鏈鋸劍",indices:[1,2,4]}];
+  if(op.id==="gunner")return [{key:"melta",label:"熱熔槍",indices:[0,1,4]},{key:"plasma",label:"等離子槍",indices:[0,2,3,4]}];
   return null;
  }
  if(rosterTeam(side)!=="wk")return null;
@@ -1754,7 +1761,7 @@ function battleWeaponValidationError(){
     if(!opts.some(o=>o.indices.length===chosen.length&&o.indices.every(j=>chosen.includes(j))))return `${side==="my"?"我方":"敵方"} ${op.name} 武器配置不合法。`;
    }
   }
-  if(rosterTeam(side)==="ks"){
+  if(["ks","lotd"].includes(rosterTeam(side))){
    for(let i=0;i<battleDraft[side].length;i++){
     const op=rosterOps(side).find(o=>o.id===battleDraft[side][i]);
     if(!op)continue;

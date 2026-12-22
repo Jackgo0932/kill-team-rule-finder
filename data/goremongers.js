@@ -264,13 +264,7 @@ window.KT_GOREMONGERS = {
           4,
           "3+",
           "3/5",
-          [
-            [
-              "ritual",
-              "儀式*",
-              "Ritual*"
-            ]
-          ]
+          [], ["ritual"]
         ]
       ],
       "abilities": [
@@ -327,13 +321,8 @@ window.KT_GOREMONGERS = {
               "關鍵穿刺 1",
               "Piercing Crits 1"
             ],
-            "stun",
-            [
-              "drag",
-              "拖動*",
-              "Drag*"
-            ]
-          ]
+            "stun"
+          ], ["drag"]
         ],
         [
           "血肉穿刺者（刺擊）",

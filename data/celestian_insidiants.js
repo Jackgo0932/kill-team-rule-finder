@@ -52,7 +52,7 @@ window.KT_CELESTIAN_INSIDIANTS = {
     ]},
     {"id":"cremator","name":"潔天使隱伏者焰滅者","role":"焰滅者","keywords":["帝國","修女會","焰滅者","潔天使隱伏者"],"image":"assets/celestian_insidiants/cremator.webp","stats":"APL 2 · 移動 6\" · 豁免 3+ · 耐傷 9","weapons":[
       ["噴火手槍（標準）","遠程",4,"2+","3/3",[["range", "範圍 6\"", "Range 6\""],"saturate",["torrent", "洪流 1\"", "Torrent 1\""]]],
-      ["噴火手槍（噴湧）","遠程",4,"2+","3/3",[["range", "範圍 4\"", "Range 4\""],"saturate","seek-light",["torrent", "洪流 0\"", "Torrent 0\""]]],
+      ["噴火手槍（噴湧）","遠程",4,"2+","3/3",[["range", "範圍 4\"", "Range 4\""],"saturate","seeklight",["torrent", "洪流 0\"", "Torrent 0\""]]],
       ["虛無之槌","近戰",4,"3+","4/4",["shock"],["anti-psyker"]]
     ],"abilities":[["聖勉燼火","每個轉折點限一次：這名特工以任一噴火手槍配置對敵方造成傷害但未使其殘廢時，可選擇這名特工 6\" 內 1 名己方潔天使隱伏者特工，使其處於聖勉狀態。洪流 0\" 不能選次要目標，但仍視為具有洪流規則。"]]},
     {"id":"denuncia","name":"潔天使隱伏者揭諭者","role":"揭諭者","keywords":["帝國","修女會","揭諭者","潔天使隱伏者"],"image":"assets/celestian_insidiants/denuncia.webp","stats":"APL 2 · 移動 6\" · 豁免 3+ · 耐傷 9","weapons":[
