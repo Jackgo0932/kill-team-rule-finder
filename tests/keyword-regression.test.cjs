@@ -638,4 +638,52 @@ check('Spectre Squad roster limits and weapon options are enforced',()=>{
  }
 });
 
+check('Tempestus Aquilons are registered, complete and match the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const worker=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
+ assert.ok(index.includes('<option value="aquilon">風暴飛鷹</option>')&&index.includes('data/tempestus_aquilons.js'));
+ assert.ok(code.includes('aquilon: window.KT_TEMPESTUS_AQUILONS')&&code.includes('"aquilon":["recon","seek"]'));
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/tempestus_aquilons.js'),'utf8'),sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_TEMPESTUS_AQUILONS));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length],[2,4,4,4]);
+ const stats=Object.fromEntries(t.operatives.map(o=>[o.id,o.stats.match(/\d+/g).join(' ')+' x'+o.weapons.length]));
+ assert.deepEqual(stats,{tempestor:'3 6 4 9 x6','servo-sentry':'2 4 3 10 x5',grenadier:'2 6 4 8 x3',gunfighter:'2 6 4 8 x3','gunner-melta':'2 6 4 8 x2','gunner-plasma':'2 6 4 8 x3',marksman:'2 6 4 8 x4',precursor:'2 6 4 8 x2',trooper:'2 6 4 8 x2'});
+ for(const o of t.operatives){
+  assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+  assert.ok(worker.includes('./'+o.image),o.image+' must be cached offline');
+ }
+ const ability=(id,name)=>t.operatives.find(o=>o.id===id).abilities.find(a=>a[0]===name)[1];
+ // August 2026 errata removed the remaining-Charge-distance limit.
+ assert.ok(!/3"|剩餘/.test(ability('precursor','活躍')));
+ assert.match(t.ploys.find(x=>x[0]==='progena')[3],/最多 2D3/);
+ assert.equal(t.operatives.find(o=>o.id==='gunfighter').weapons[2][1],'近戰','the point-blank profile is a melee weapon');
+ // Only the real strategic gambits may appear in the match tracker.
+ const gambit=text=>/戰略計劃/.test(text);
+ assert.deepEqual([...t.rules.map(x=>[x[1],x[2]]),...t.equipment.map(x=>[x[1],x[2]]),...t.operatives.flatMap(o=>o.abilities)].filter(x=>gambit(x[1])).map(x=>x[0]),['傘兵入侵','極速攻勢']);
+});
+
+check('Tempestus Aquilons roster limits and weapon options are enforced',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/tempestus_aquilons.js'),'utf8'),sandbox);
+ const box={ops:sandbox.window.KT_TEMPESTUS_AQUILONS.operatives};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "aquilon"}function rosterOps(){return ops}'
+  +['rosterRule','selectedCount','rosterError','wkOptions'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const base=['tempestor','servo-sentry'],troop=n=>Array(n).fill('trooper');
+ assert.equal(err([...base,...troop(9)]),'');
+ assert.equal(err([...base,'grenadier','gunfighter','gunner-melta','gunner-plasma','marksman','precursor',...troop(3)]),'');
+ assert.notEqual(err([...base,'gunner-melta','gunner-melta',...troop(7)]),'');
+ assert.notEqual(err([...base,...troop(8)]),'');
+ assert.notEqual(err(['tempestor','servo-sentry','servo-sentry',...troop(8)]),'');
+ assert.notEqual(err(['tempestor',...troop(10)]),'');
+ const picks=id=>JSON.parse(vm.runInContext(`JSON.stringify((wkOptions("my",ops.find(o=>o.id==="${id}"))||[]).map(o=>[o.label,[...new Set(o.indices.map(i=>ops.find(x=>x.id==="${id}").weapons[i][0].split("（")[0]))].sort(),o.indices.length]))`,box));
+ for(const o of box.ops){
+  const options=picks(o.id);
+  assert.equal(options.length,['tempestor','servo-sentry'].includes(o.id)?3:0,o.id);
+  for(const [label,names] of options)assert.deepEqual(label.split('＋').sort(),names,o.id);
+  // every weapon profile belongs to exactly one loadout
+  if(options.length)assert.equal(options.reduce((n,x)=>n+x[2],0),o.weapons.length,o.id);
+ }
+});
+
 console.log(`\n${count} keyword regression checks passed`);

@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.14.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.15.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -34,6 +34,15 @@ const APP_SHELL = [
   "./data/legion_of_the_damned.js",
   "./data/nobz_mob.js",
   "./data/spectre_squad.js",
+  "./data/tempestus_aquilons.js",
+  "./assets/tempestus_aquilons/tempestor.webp",
+  "./assets/tempestus_aquilons/servo-sentry.webp",
+  "./assets/tempestus_aquilons/grenadier.webp",
+  "./assets/tempestus_aquilons/gunfighter.webp",
+  "./assets/tempestus_aquilons/gunner.webp",
+  "./assets/tempestus_aquilons/marksman.webp",
+  "./assets/tempestus_aquilons/precursor.webp",
+  "./assets/tempestus_aquilons/trooper.webp",
   "./assets/spectre_squad/veteran-sergeant.webp",
   "./assets/spectre_squad/field-medicae.webp",
   "./assets/spectre_squad/grenadier.webp",
