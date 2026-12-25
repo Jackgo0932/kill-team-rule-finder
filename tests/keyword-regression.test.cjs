@@ -787,4 +787,44 @@ check('Wolf Scouts roster limits are enforced and only their two gambits are tra
  assert.deepEqual(rows,[['元素風暴',false],['撲襲',true]]);
 });
 
+check('every kill team gets exactly the Tac Ops of its archetypes in the match setup',()=>{
+ const decl=code.match(/const TAC_ARCHETYPES=\{.*\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/tac_ops.js'),'utf8'),sandbox);
+ const box={TAC_OPS:sandbox.window.KT_TAC_OPS,current:''};vm.createContext(box);
+ vm.runInContext(decl.replace('const ','var ')+'function rosterTeam(){return current}'+functionSource('tacOpOptions'),box);
+ const teams=[...code.match(/TEAMS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): window/g)].map(m=>m[1]);
+ assert.ok(teams.length>=19);
+ for(const id of teams){
+  box.current=id;
+  const rows=JSON.parse(vm.runInContext('JSON.stringify(tacOpOptions("my").map(x=>x[0]))',box));
+  assert.equal(rows.length,6,id);assert.equal(new Set(rows).size,2,id);
+ }
+});
+
+check('a Tac Op choice stays secret until revealed and is cleared by a new match',()=>{
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/tac_ops.js'),'utf8'),sandbox);
+ const box={TAC_OPS:sandbox.window.KT_TAC_OPS,TEAMS:{wolf:{name:'狼偵查'},scout:{name:'偵查小隊'}},S:{matchTracker:null},INITIATIVE_CARDS:['重擲'],
+  battleDraft:null,localStorage:{setItem(){}},confirm:()=>true,renderMatchHub(){},esc:s=>String(s)};
+ vm.createContext(box);
+ const run=src=>vm.runInContext(src,box);
+ run(code.match(/const TAC_ARCHETYPES=\{.*\};/)[0].replace('const ','var ')+'function rosterTeam(side){return side==="my"?"wolf":"scout"}'
+  +['ensureMatchTracker','saveMatchTracker','trackerSideName','trackerLog','tacOpContent','tacOpOptions','selectedTacOp','tacOpRevealed','setTacOp','chooseTacOp','clearTacOp','revealTacOp','refreshTacOps','tacOpTitle','publicTacOp'].map(n=>functionSource(n)).join('\n'));
+ run('chooseTacOp("my","sabotage")');assert.equal(run('selectedTacOp("my")'),null,'another archetype must be refused');
+ run('chooseTacOp("my","trophies")');
+ assert.equal(run('selectedTacOp("my")[4]'),'戰利品');
+ assert.equal(run('S.matchTracker.log.length'),0,'choosing must not be logged');
+ assert.ok(!run('publicTacOp("my")').includes('戰利品'));
+ run('revealTacOp("my");revealTacOp("my")');
+ assert.equal(run('S.matchTracker.log.map(x=>x.text).join()'),'我方揭示 Tac Op：戰利品');
+ assert.ok(run('publicTacOp("my")').includes('戰利品'));
+ run('setTacOp("my","flare-signal")');assert.equal(run('tacOpRevealed("my")'),false,'a new choice starts secret');
+ // choices made while preparing a match must not touch the running one
+ run('battleDraft={tacOps:{my:"",enemy:""}};var document={querySelector:()=>null};chooseTacOp("my","trophies")');
+ assert.equal(run('S.matchTracker.sides.my.tacOp'),'flare-signal');
+ run('battleDraft=null');
+ run(functionSource('startNewMatch').match(/S\.matchTracker=\{.*\};/)[0]+'ensureMatchTracker()');
+ assert.equal(run('selectedTacOp("my")'),null);
+ assert.match(functionSource('finishBattleSetup'),/S\.matchTracker=\{[\s\S]*sides\[side\]\.tacOp=tacOps\[side\]/);
+});
+
 console.log(`\n${count} keyword regression checks passed`);
