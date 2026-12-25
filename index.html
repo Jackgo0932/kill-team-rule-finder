@@ -17,9 +17,10 @@
   <div class="top">
     <div class="brand">
       <div class="bar"></div>
-      <div><h1>Kill Team 規則速查</h1><small>離線 PWA</small></div>
+      <div><h1>Kill Team 規則速查</h1><small>離線 PWA <span id="appVersion"></span></small></div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
+      <button id="updateBtn" class="install-btn" type="button" aria-live="polite">檢查更新</button>
       <button id="installBtn" class="install-btn" style="display:none">安裝到手機</button>
     </div>
   </div>
@@ -71,6 +72,8 @@
   <div id="content"><div class="empty">載入規則資料中…</div></div>
 </div>
 
+<div id="updateBanner" class="update-banner" role="status" hidden><span><b>有新版本</b>對戰紀錄與收藏都會保留</span><button id="updateNow" type="button">立即更新</button><button id="updateLater" type="button">稍後</button></div>
+
 <div class="bottom"><div class="navs">
   <button class="nav on" data-view="all"><b>查規則</b><span>搜尋全部</span></button>
   <button class="nav" data-view="team"><b>隊伍</b><span id="navTeamName">瘟疫戰士</span></button>
@@ -106,6 +109,7 @@
 <script src="data/mission_ops.js"></script>
 <script src="data/approved_ops.js"></script>
 <script src="data/ops_maps.js"></script>
+<script src="sync.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

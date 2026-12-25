@@ -206,7 +206,7 @@ check('firefight ploys use separate per-side tracking and toggle buttons',()=>{
  assert.match(functionSource('trackerPloyRows'),/aria-pressed/);
 });
 check('next turning point clears both ploy types for both sides',()=>{
- const fn=functionSource('nextTurningPoint');
+ const fn=functionSource('clearTurnMarks')+functionSource('nextTurningPoint');
  assert.match(fn,/usedFirefightPloys=\[\]/);
  assert.match(fn,/usedPloys=\[\]/);
  assert.match(fn,/\["my","enemy"\]/);
@@ -230,7 +230,7 @@ check('strategic gambit panel shows effects and source',()=>{
  assert.match(source,/g\.source/);
 });
 check('strategic gambit TP reset preserves battle-limited usage',()=>{
- const source=functionSource('nextTurningPoint');
+ const source=functionSource('clearTurnMarks')+functionSource('nextTurningPoint');
  assert.match(source,/usedStrategicGambits/);
  assert.match(source,/endsWith\(":battle"\)/);
 });
@@ -447,7 +447,7 @@ check('random match mission respects the chosen killzones and Crit Op group',()=
  const sandbox={window:{},Math:Object.create(Math),confirm:()=>true,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}}};
  vm.createContext(sandbox);
  for(const f of ['approved_ops','mission_ops','ops_maps'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
- vm.runInContext('var OPS_MAPS=window.KT_OPS_MAPS,CRIT_OPS=window.KT_CRIT_OPS,APPROVED_OPS=window.KT_APPROVED_OPS,MISSION_KEY="k",matchMission=null,battleDraft=null;function ensureMatchTracker(){return {tp:1,log:[]}}function refreshMatchMission(){}'+['ensureMatchMission','saveMatchMission','drawOther','missionSummary','drawMatchMission','toggleMissionZone','setMissionGroup'].map(functionSource).join('\n'),sandbox);
+ vm.runInContext('var OPS_MAPS=window.KT_OPS_MAPS,CRIT_OPS=window.KT_CRIT_OPS,APPROVED_OPS=window.KT_APPROVED_OPS,MISSION_KEY="k",matchMission=null,battleDraft=null;function ensureMatchTracker(){return {tp:1,log:[]}}function refreshMatchMission(){}function syncPush(){}'+['ensureMatchMission','saveMatchMission','drawOther','missionSummary','drawMatchMission','toggleMissionZone','setMissionGroup'].map(functionSource).join('\n'),sandbox);
  const run=code=>vm.runInContext(code,sandbox),state=()=>JSON.parse(store.k);
  const groups=JSON.parse(run('JSON.stringify(APPROVED_OPS.critGroups)'));
  assert.deepEqual(groups.flat().sort(),JSON.parse(run('JSON.stringify(CRIT_OPS.map(x=>x[0]))')).sort());
@@ -804,7 +804,7 @@ check('every kill team gets exactly the Tac Ops of its archetypes in the match s
 check('a Tac Op choice stays secret until revealed and is cleared by a new match',()=>{
  const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/tac_ops.js'),'utf8'),sandbox);
  const box={TAC_OPS:sandbox.window.KT_TAC_OPS,TEAMS:{wolf:{name:'狼偵查'},scout:{name:'偵查小隊'}},S:{matchTracker:null},INITIATIVE_CARDS:['重擲'],
-  battleDraft:null,localStorage:{setItem(){}},confirm:()=>true,renderMatchHub(){},esc:s=>String(s)};
+  battleDraft:null,localStorage:{setItem(){}},confirm:()=>true,renderMatchHub(){},esc:s=>String(s),syncPush(){},syncLocked:()=>false};
  vm.createContext(box);
  const run=src=>vm.runInContext(src,box);
  run(code.match(/const TAC_ARCHETYPES=\{.*\};/)[0].replace('const ','var ')+'function rosterTeam(side){return side==="my"?"wolf":"scout"}'
@@ -824,7 +824,117 @@ check('a Tac Op choice stays secret until revealed and is cleared by a new match
  run('battleDraft=null');
  run(functionSource('startNewMatch').match(/S\.matchTracker=\{.*\};/)[0]+'ensureMatchTracker()');
  assert.equal(run('selectedTacOp("my")'),null);
- assert.match(functionSource('finishBattleSetup'),/S\.matchTracker=\{[\s\S]*sides\[side\]\.tacOp=tacOps\[side\]/);
+ assert.match(functionSource('finishBattleSetup'),/commitBattle\(roster,tacOps\)/);
+ assert.match(functionSource('commitBattle'),/S\.matchTracker=\{[\s\S]*sides\[side\]\.tacOp=tacOps\[side\]/);
+});
+
+check('version is the same in every place and updates wait for the player',()=>{
+ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+ const version=code.match(/const APP_VERSION="([\d.]+)"/)[1],worker=read('service-worker.js');
+ assert.equal(read('VERSION.txt').trim(),version+'-local');
+ assert.ok(worker.includes(`const CACHE = "kt-rule-finder-${version}-`));
+ assert.match(worker,/cache: "reload"/,'a new version must not be filled from the HTTP cache');
+ const legacy=vm.runInNewContext(worker.match(/const isLegacyCache = (.*);/)[1]);
+ for(const v of ['2.9.1','2.14.0','2.18.0'])assert.ok(legacy(`kt-rule-finder-${v}-approved-ops-2026-local`),v);
+ for(const v of ['2.19.0','2.20.0','2.100.0','3.1.0'])assert.ok(!legacy(`kt-rule-finder-${v}-approved-ops-2026-local`),v);
+ assert.ok(!legacy(worker.match(/const CACHE = "([^"]+)"/)[1]));
+});
+
+// sync.js with real team data and the few app.js pieces it needs; `net` collects what would be sent.
+function syncSandbox(role){
+ const root=path.join(__dirname,'..'),window={};
+ const data={window};vm.createContext(data);
+ for(const f of fs.readdirSync(path.join(root,'data')))vm.runInContext(fs.readFileSync(path.join(root,'data',f),'utf8'),data);
+ const store={},box={window,localStorage:{setItem:(k,v)=>{store[k]=v},removeItem:k=>{delete store[k]},getItem:k=>store[k]??null},store,crypto:globalThis.crypto,
+  confirm:()=>true,render(){},renderMatchHub(){},renderMatchTracker(){},refreshMatchUI(){},setTimeout:()=>1,clearTimeout(){},document:{querySelector:()=>null},console,
+  TEAMS:{wolf:window.KT_WOLF_SCOUTS,scout:window.KT_SCOUT_SQUAD,aod:window.KT_ANGELS_OF_DEATH},UNIVERSAL_EQUIPMENT:window.KT_UNIVERSAL_EQUIPMENT,TAC_OPS:window.KT_TAC_OPS,CRIT_OPS:window.KT_CRIT_OPS,OPS_MAPS:window.KT_OPS_MAPS,APPROVED_OPS:window.KT_APPROVED_OPS};
+ vm.createContext(box);
+ const names=['ensureMatchTracker','saveMatchTracker','trackerTeamId','trackerSideName','trackerTeam','trackerLog','changeTrackerVP','changeTrackerCP','changeInitiativeCard','setTrackerInitiative','clearTurnMarks','nextTurningPoint','ensureMatchMission','missionSummary','rosterTeam','tacOpOptions','selectedTacOp','tacOpRevealed','setTacOp','chooseTacOp','revealTacOp','refreshTacOps','commitBattle'];
+ const line=re=>code.match(re)[0].replace(/^(const|let) /,'var ');
+ vm.runInContext([line(/const INITIATIVE_CARDS=.*;/),line(/const TAC_ARCHETYPES=.*;/),line(/const LEG_MARKS=.*;/),line(/const AOD_CHAPTER_TACTICS=.*;/),line(/const NOBZ_KUSTOM_RULES=.*;/)].join('\n')
+  +'\nvar S={view:"match",myTeam:"wolf",enemyTeam:"aod",matchTracker:null},APP_VERSION="t",MISSION_KEY="m",ROSTER_KEY="r",matchMission=null,battleRoster=null,battleDraft=null,battleDraftTeams=null,battlePicker=null,battleEquipmentDraft=null,battleEquipmentOptionsDraft=null;\n'
+  +names.map(n=>functionSource(n).replace(/^let /gm,'var ')).join('\n')+'\n'+fs.readFileSync(path.join(root,'sync.js'),'utf8').replace(/^(let|const) /gm,'var '),box);
+ const run=src=>vm.runInContext(src,box);
+ run(`syncRefresh=()=>{};syncSession={role:"${role}",code:"123456",token:"a",peerToken:"b",readyNo:0,playingNo:0,pending:null,peer:null,rev:${role==='host'?'{mission:1,turn:1}':'{mission:0,turn:0}'},shared:{mission:JSON.stringify(syncMissionState()),turn:""}}`);
+ return {run,box,store,out:()=>{run('syncTrackShared()');return run('JSON.stringify(syncSnapshot())')},get:text=>{box.text=text;run('syncApplyState(JSON.parse(text))')}};
+}
+function syncExchange(a,b){for(let i=0;i<4;i++){b.get(a.out());a.get(b.out())}}
+const syncRosterSource=(team,ops)=>`{myTeam:"${team}",enemyTeam:"aod",my:${JSON.stringify(ops)},enemy:null,weapons:{my:{"${ops[0]}#0":[0]},enemy:{}},marks:{my:{},enemy:{}},chapterTactics:{my:{},enemy:{}},kustom:{my:"",enemy:""},equipment:{my:["e:frost-weapons","ue:ladders"],enemy:[]},equipmentOptions:{my:{},enemy:{}}}`;
+
+check('match sync reveals both rosters together and mirrors each side',()=>{
+ const h=syncSandbox('host'),g=syncSandbox('guest');
+ h.run('matchMission={zones:[OPS_MAPS[0].id],group:1,zone:OPS_MAPS[0].id,map:1,crit:CRIT_OPS[2][0]}');
+ h.run(`syncSetReady(${syncRosterSource('wolf',['fenrisian-wolf','hunter'])},"trophies")`);
+ assert.ok(!h.out().includes('fenrisian-wolf'),'a roster must stay secret until the opponent is ready');
+ syncExchange(h,g);
+ assert.equal(g.run('battleRoster'),null);assert.equal(g.run('syncSession.peer.readyNo'),1);
+ assert.equal(g.run('missionSummary()'),h.run('missionSummary()'),'map and Crit Op are shared');
+ g.run(`syncSetReady(${syncRosterSource('scout',['sergeant','warrior','warrior'])},"")`);
+ syncExchange(h,g);
+ for(const x of [h,g])assert.equal(x.run('syncSession.playingNo'),1);
+ assert.equal(h.run('battleRoster.enemyTeam+battleRoster.enemy.join()'),'scoutsergeant,warrior,warrior');
+ assert.equal(g.run('battleRoster.enemyTeam+battleRoster.enemy.join()'),'wolffenrisian-wolf,hunter');
+ assert.equal(JSON.stringify(g.run('battleRoster.equipment')),'{"my":["ue:ladders"],"enemy":["e:frost-weapons","ue:ladders"]}'.replace('"my":["ue:ladders"]','"my":["e:frost-weapons","ue:ladders"]'));
+ // each player writes only their own side
+ h.run('changeTrackerVP("my",1);changeTrackerVP("my",1);changeTrackerVP("enemy",5)');g.run('changeTrackerCP("my",1);changeTrackerCP("enemy",1)');
+ syncExchange(h,g);
+ assert.deepEqual([h,g].map(x=>x.run('JSON.stringify(["my","enemy"].map(s=>[S.matchTracker.sides[s].vp,S.matchTracker.sides[s].cp]))')),['[[2,0],[0,1]]','[[0,1],[2,0]]']);
+ assert.ok(g.run('S.matchTracker.log.some(e=>e.remote&&e.text==="敵方 VP +1 → 2")'));
+ assert.equal(h.run('S.matchTracker.log.length'),g.run('S.matchTracker.log.length'));
+ // shared turn state, seen from both sides; the guest's own once-per-turn marks are cleared too
+ assert.deepEqual([h.run('S.matchTracker.initiative'),g.run('S.matchTracker.initiative')],['my','enemy']);
+ g.run('S.matchTracker.sides.my.usedPloys=["x"];saveMatchTracker()');h.run('nextTurningPoint()');syncExchange(h,g);
+ g.run('setTrackerInitiative("my")');syncExchange(h,g);
+ assert.deepEqual([g.run('S.matchTracker.tp'),g.run('S.matchTracker.sides.my.usedPloys.length'),h.run('S.matchTracker.initiative')],[2,0,'enemy']);
+ // nothing left to send: the phones must not keep answering each other
+ const quiet=[h.out(),g.out()];syncExchange(h,g);assert.deepEqual([h.out(),g.out()],quiet);
+});
+
+check('match sync never sends the name of an unrevealed Tac Op',()=>{
+ const h=syncSandbox('host'),g=syncSandbox('guest'),sent=[];
+ const step=()=>{for(let i=0;i<3;i++){const a=h.out();sent.push(a);g.get(a);h.get(g.out())}};
+ h.run(`syncSetReady(${syncRosterSource('wolf',['fenrisian-wolf'])},"trophies")`);step();
+ g.run(`syncSetReady(${syncRosterSource('scout',['sergeant'])},"")`);step();
+ assert.equal(h.run('S.matchTracker.sides.my.tacOp'),'trophies');
+ assert.ok(sent.every(x=>!x.includes('trophies')&&!x.includes('戰利品')));
+ assert.equal(g.run('S.matchTracker.sides.enemy.tacOpHidden'),true);
+ g.run('chooseTacOp("enemy","flare-signal")');assert.equal(g.run('S.matchTracker.sides.enemy.tacOp'),'','only the owner may choose');
+ h.run('revealTacOp("my")');step();
+ assert.equal(g.run('tacOpRevealed("enemy")&&selectedTacOp("enemy")[4]'),'戰利品');
+});
+
+check('match sync ignores unknown or hostile values from the other phone',()=>{
+ const h=syncSandbox('host'),g=syncSandbox('guest'),evil="x');alert(1);('";
+ h.run(`syncSetReady(${syncRosterSource('wolf',['fenrisian-wolf'])},"")`);g.run(`syncSetReady(${syncRosterSource('scout',['sergeant'])},"")`);syncExchange(h,g);
+ const msg=JSON.parse(g.out());
+ Object.assign(msg.side,{vp:1e9,cp:-4,cards:{'重擲':'<b>'},usedPloys:[{},5],tacOp:evil});
+ msg.log=[{id:evil,tp:1,text:'a'},{id:'1700000000000-abc',tp:'9',text:'<img src=x>',at:{}},null];
+ msg.rosters[1].equipment=[evil,'ue:ladders'];msg.rosters[1].weapons={'sergeant#0':[0,99,evil],__proto__x:[1]};
+ msg.mission={rev:99,zones:[evil],zone:'constructor',map:'length',crit:evil,group:9};msg.turn={rev:99,tp:77,initiative:evil};
+ h.get(JSON.stringify(msg));
+ const all=h.run('JSON.stringify([battleRoster,S.matchTracker,matchMission])');
+ assert.ok(!all.includes('alert'),all.slice(0,300));
+ assert.deepEqual(JSON.parse(h.run('JSON.stringify([S.matchTracker.sides.enemy.vp,S.matchTracker.sides.enemy.cp,S.matchTracker.tp,battleRoster.weapons.enemy,battleRoster.equipment.enemy])')),[99,0,1,{'sergeant#0':[0]},['ue:ladders']]);
+ for(const team of ['constructor','__proto__','nobody',5])assert.equal(h.run(`syncCleanRoster({team:${JSON.stringify(team)},ops:["sergeant"]})`),null);
+ assert.equal(h.run('syncCleanRoster({team:"scout",ops:["sergeant","ghost"]})'),null);
+ for(const bad of ['{"type":"state"}','{"type":"state","side":null,"log":5,"rosters":[],"mission":[],"turn":"x"}'])h.get(bad);
+});
+
+check('sync scripts are cached offline and the service worker leaves other sites alone',()=>{
+ const worker=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8'),index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ for(const f of ['./sync.js','./vendor/peerjs.min.js'])assert.ok(worker.includes(`"${f}"`),f);
+ assert.ok(index.indexOf('sync.js')<index.indexOf('src="app.js"'));
+ assert.match(worker,/origin !== self\.location\.origin\) return/);
+});
+
+check('an abandoned sync room expires so the opponent side unlocks',()=>{
+ for(const [hours,kept] of [[1,true],[13,false]]){
+  const h=syncSandbox('host');
+  h.run(`syncSession.playingNo=1;syncSession.usedAt=Date.now()-${hours}*3600000;syncSave();syncSession=null;syncConnect=()=>{};var location={hash:""},setInterval=()=>{};document.addEventListener=()=>{};window.addEventListener=()=>{};syncInit()`);
+  assert.equal(h.run('syncLocked("enemy")'),kept,hours+'h');
+  assert.equal(Boolean(h.store.ktSyncSession),kept);
+ }
+ assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'..','sync.js'),'utf8').match(/SYNC_ID_PREFIX="([^"]*)"/)[1],/rule|finder|team|kt/i);
 });
 
 console.log(`\n${count} keyword regression checks passed`);

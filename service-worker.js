@@ -1,9 +1,11 @@
-const CACHE = "kt-rule-finder-2.18.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.20.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./sync.js",
+  "./vendor/peerjs.min.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
@@ -196,9 +198,22 @@ const APP_SHELL = [
   "./assets/legionary/warrior.webp",
 ];
 
+// Versions up to 2.18 have no "update now" button, so a page still running one of them can only be
+// replaced automatically. From 2.19 on, a new version waits until the player confirms the update.
+const isLegacyCache = key => /^kt-rule-finder-2\.(\d|1[0-8])\./.test(key);
+
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const legacy = (await caches.keys()).some(isLegacyCache);
+    const cache = await caches.open(CACHE);
+    // Bypass the HTTP cache: GitHub Pages allows 10 minutes of reuse, which would store old files as the new version.
+    await cache.addAll(APP_SHELL.map(url => new Request(url, { cache: "reload" })));
+    if (legacy) await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("message", event => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
@@ -212,8 +227,11 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+  // Never store answers from other sites, such as the match sync broker.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request).then(cached => {
+    // Only this version's cache: a newer version may already be downloaded and waiting.
+    caches.open(CACHE).then(cache => cache.match(event.request)).then(cached => {
       if (cached) return cached;
       return fetch(event.request).then(response => {
         const copy = response.clone();
