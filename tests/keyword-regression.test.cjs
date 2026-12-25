@@ -686,4 +686,58 @@ check('Tempestus Aquilons roster limits and weapon options are enforced',()=>{
  }
 });
 
+check('Scout Squad is registered, complete and matches the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const worker=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
+ assert.ok(index.includes('<option value="scout">偵查小隊</option>')&&index.includes('data/scout_squad.js'));
+ assert.ok(code.includes('scout: window.KT_SCOUT_SQUAD')&&code.includes('"scout":["infiltration","recon"]'));
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/scout_squad.js'),'utf8'),sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_SCOUT_SQUAD));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length],[10,4,4,4]);
+ const stats=Object.fromEntries(t.operatives.map(o=>[o.id,o.stats.match(/\d+/g).join(' ')+' x'+o.weapons.length]));
+ assert.deepEqual(stats,{sergeant:'3 6 4 11 x5','heavy-gunner-bolter':'2 6 4 10 x4','heavy-gunner-missile':'2 6 4 10 x4',hunter:'2 6 4 10 x2',sniper:'2 6 4 10 x4',tracker:'2 6 4 10 x2',warrior:'2 6 4 10 x5'});
+ for(const o of t.operatives){
+  assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+  assert.ok(worker.includes('./'+o.image),o.image+' must be cached offline');
+ }
+ // the option list in the overview must name every option card with the same limit
+ for(const r of t.rules.slice(1))assert.ok(t.rules[0][2].includes('• '+r[1].replace('偵查前鋒：','')),r[1]);
+ const ability=(id,name)=>t.operatives.find(o=>o.id===id).abilities.find(a=>a[0]===name)[1];
+ for(const id of ['heavy-gunner-bolter','heavy-gunner-missile'])assert.match(ability(id,'重武器兩腳架'),/資料卡上的武器/);
+ // text struck through in the errata must not come back
+ assert.ok(!ability('tracker','追蹤敵人 1AP').includes('待機'));
+ const ploy=id=>t.ploys.find(x=>x[0]===id)[3];
+ assert.ok(!ploy('stealth-relocation').includes('改變')&&ploy('stealth-relocation').includes('4"'));
+ assert.ok(!ploy('ambush').includes('遠程'));
+});
+
+check('Scout Squad roster limits and weapon options are enforced',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/scout_squad.js'),'utf8'),sandbox);
+ const box={ops:sandbox.window.KT_SCOUT_SQUAD.operatives};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "scout"}function rosterOps(){return ops}'
+  +['rosterRule','selectedCount','rosterError','wkOptions'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const troop=n=>Array(n).fill('warrior');
+ assert.equal(err(['sergeant',...troop(8)]),'');
+ assert.equal(err(['sergeant','heavy-gunner-bolter','heavy-gunner-missile','hunter','sniper','tracker',...troop(3)]),'');
+ assert.notEqual(err(['sergeant','heavy-gunner-bolter','heavy-gunner-bolter',...troop(6)]),'');
+ assert.notEqual(err(['sergeant',...troop(7)]),'');
+ assert.notEqual(err(['sergeant','sergeant',...troop(7)]),'');
+ assert.notEqual(err(troop(9)),'');
+ for(const o of box.ops){
+  const options=JSON.parse(vm.runInContext(`JSON.stringify((wkOptions("my",ops.find(o=>o.id==="${o.id}"))||[]).map(x=>[x.label,x.indices.map(i=>ops.find(o=>o.id==="${o.id}").weapons[i][0])]))`,box));
+  assert.equal(options.length,['sergeant','warrior'].includes(o.id)?3:0,o.id);
+  for(const [label,names] of options)assert.deepEqual(label.split('＋'),names,o.id);
+ }
+});
+
+check('twice-per-battle strategic gambits get two marks that persist for the battle',()=>{
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/scout_squad.js'),'utf8'),sandbox);
+ const box={team:sandbox.window.KT_SCOUT_SQUAD,battleRoster:{my:['sergeant'],equipment:{my:[]}}};vm.createContext(box);
+ vm.runInContext(functionSource('teamStrategicGambits'),box);
+ const rows=JSON.parse(vm.runInContext('JSON.stringify(teamStrategicGambits(team,"my").map(x=>[x.id,x.onceBattle]))',box));
+ assert.deepEqual(rows,[['rule:tactical-manoeuvre:use1',true],['rule:tactical-manoeuvre:use2',true],['rule:diversion',true]]);
+});
+
 console.log(`\n${count} keyword regression checks passed`);
