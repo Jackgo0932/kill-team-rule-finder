@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.20.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.21.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",

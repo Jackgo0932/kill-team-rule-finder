@@ -1002,7 +1002,7 @@ function setMatchTab(tab){
   renderMatchHub();
 }
 
-// Random map and Crit Op for the match. Stored apart from the tracker so a draw made before setup survives the reset.
+// Map and Crit Op for the match, drawn at random or picked by hand. Stored apart from the tracker so a draw made before setup survives the reset.
 const MISSION_KEY="ktMatchMission";
 let matchMission=null;
 function ensureMatchMission(){
@@ -1026,10 +1026,24 @@ function missionSummary(){
   const m=ensureMatchMission(),z=OPS_MAPS.find(x=>x.id===m.zone),c=CRIT_OPS.find(x=>x[0]===m.crit);
   return [z&&`${z.zh} 地圖 ${m.map+1}`,c&&`${c[2]}（${c[1]}）`].filter(Boolean).join(" · ");
 }
+function confirmMissionChange(replacing){
+  const t=ensureMatchTracker();
+  return battleDraft||!replacing||(t.tp<=1&&!t.log.length)||confirm("本局已有紀錄。確定要更換本場地圖／任務嗎？");
+}
+// `value` is "zone:index" for a map or a Crit Op id; an empty value clears only that part.
+function pickMatchMission(part,value){
+  const m=ensureMatchMission();
+  if(confirmMissionChange(part==="map"?m.zone:m.crit)){
+    if(part==="map"){const [zone,map]=value.split(":");m.zone=zone||null;m.map=zone?Number(map):null}
+    else m.crit=value||null;
+    saveMatchMission();
+  }
+  // Also after a refusal, so the menu shows the unchanged choice again.
+  refreshMatchMission();
+}
 function drawMatchMission(part){
-  const m=ensureMatchMission(),t=ensureMatchTracker();
-  const replacing=(part!=="crit"&&m.zone)||(part!=="map"&&m.crit);
-  if(!battleDraft&&replacing&&(t.tp>1||t.log.length)&&!confirm("本局已有紀錄。確定要重抽本場地圖／任務嗎？"))return;
+  const m=ensureMatchMission();
+  if(!confirmMissionChange((part!=="crit"&&m.zone)||(part!=="map"&&m.crit)))return;
   if(part!=="crit"){
     const pool=OPS_MAPS.filter(z=>m.zones.includes(z.id)).flatMap(z=>z.maps.map((_,i)=>`${z.id}:${i}`));
     const [zone,map]=drawOther(pool,`${m.zone}:${m.map}`).split(":");
@@ -1063,9 +1077,12 @@ function matchMissionPanel(){
     <label><b>抽選任務</b> <select aria-label="抽選任務範圍" onchange="setMissionGroup(this.value)"><option value="0">全部 ${CRIT_OPS.length} 張</option>${names.map((x,i)=>`<option value="${i+1}" ${m.group===i+1?"selected":""}>第 ${i+1} 組：${esc(x)}</option>`).join("")}</select></label>
     <small>分組依官方 Tournament Companion：同組任務玩法相近，連打多場時每場換一組會更有變化。</small></div>
     <div class="mission-actions"><button type="button" class="mission-draw" onclick="drawMatchMission('all')">🎲 ${z||c?"全部重抽":"隨機抽選地圖＋任務"}</button><button type="button" onclick="drawMatchMission('map')">只抽地圖</button><button type="button" onclick="drawMatchMission('crit')">只抽任務</button>${z||c?`<button type="button" onclick="clearMatchMission()">清除</button>`:""}</div>
+    <div class="mission-options mission-pick"><label><b>自選地圖</b> <select aria-label="自選地圖" onchange="pickMatchMission('map',this.value)"><option value="">未選擇</option>${OPS_MAPS.map(x=>`<optgroup label="${esc(x.zh)}">${x.maps.map((_,i)=>`<option value="${x.id}:${i}" ${m.zone===x.id&&m.map===i?"selected":""}>${esc(x.zh)} · 地圖 ${i+1}</option>`).join("")}</optgroup>`).join("")}</select></label>
+    <label><b>自選任務</b> <select aria-label="自選任務" onchange="pickMatchMission('crit',this.value)"><option value="">未選擇</option>${CRIT_OPS.map(x=>`<option value="${x[0]}" ${m.crit===x[0]?"selected":""}>${esc(x[2])}（${esc(x[1])}）</option>`).join("")}</select></label>
+    <small>可直接指定，也可以更改抽到的結果；不受上方抽選範圍限制。</small></div>
     ${z?`<div class="mission-result" data-mission="map"><h3>${esc(z.zh)} · 地圖 ${m.map+1}</h3>${opsMapView(z,m.map)}</div>`:""}
     ${c?`<div class="mission-result" data-mission="crit">${critOpContent(c)}</div>`:""}
-    ${z||c?"":`<p class="mission-empty">尚未抽選。Crit Op 由雙方共用；Tac Op 在下方選擇，Primary Op 仍由各玩家自行秘密選擇。</p>`}
+    ${z||c?"":`<p class="mission-empty">尚未選擇。Crit Op 由雙方共用；Tac Op 在下方選擇，Primary Op 仍由各玩家自行秘密選擇。</p>`}
   </section>`;
 }
 
@@ -2633,7 +2650,7 @@ function setupPWA(){
 }
 
 // Keep in step with VERSION.txt and the cache name in service-worker.js.
-const APP_VERSION="2.20.0";
+const APP_VERSION="2.21.0";
 let swRegistration=null,lastUpdateCheck=0,updateLabelTimer=0;
 function setUpdateLabel(text,temporary=false){
   const btn=document.querySelector("#updateBtn");
