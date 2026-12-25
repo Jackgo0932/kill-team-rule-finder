@@ -76,12 +76,13 @@ function ensureMatchTracker(){
     if(!Array.isArray(x.usedStrategicGambits))x.usedStrategicGambits=[];
     if(typeof x.tacOp!=="string")x.tacOp="";
     x.tacOpRevealed=Boolean(x.tacOp&&x.tacOpRevealed);
+    x.tacOpHidden=x.tacOpHidden===true;
   });
   if(!Array.isArray(m.log))m.log=[];
   m.log.forEach((e,i)=>{if(!e.id)e.id=`legacy-${i}-${e.tp||1}-${e.at||""}`});
   return m;
 }
-function saveMatchTracker(){ensureMatchTracker();localStorage.setItem("ktMatchTracker",JSON.stringify(S.matchTracker))}
+function saveMatchTracker(){ensureMatchTracker();localStorage.setItem("ktMatchTracker",JSON.stringify(S.matchTracker));syncPush()}
 function trackerTeamId(side){return battleRoster?.[side+"Team"]||(side==="my"?S.myTeam:S.enemyTeam)}
 function trackerSideName(side){return side==="my"?"我方":"敵方"}
 function trackerTeam(side){return TEAMS[trackerTeamId(side)]}
@@ -98,11 +99,13 @@ function removeMatchLog(id){
   const index=m.log.findIndex(e=>e.id===id);
   if(index<0)return;
   const entry=m.log[index];
+  if(entry.remote&&syncPlaying())return;
   if(!confirm(`移除這筆戰鬥紀錄？\n\nTP${entry.tp} · ${entry.text}`))return;
   m.log.splice(index,1);
   saveMatchTracker();refreshMatchUI();
 }
 function changeTrackerVP(side,delta){
+  if(syncLocked(side))return;
   const m=ensureMatchTracker(),x=m.sides[side],old=x.vp;
   x.vp=Math.max(0,x.vp+delta);
   if(x.vp!==old)trackerLog(`${trackerSideName(side)} VP ${delta>0?"+":""}${delta} → ${x.vp}`);
@@ -115,6 +118,7 @@ function addManualMatchLog(){
   trackerLog(text);saveMatchTracker();renderMatchHub();
 }
 function changeTrackerCP(side,delta){
+  if(syncLocked(side))return;
   const m=ensureMatchTracker(),x=m.sides[side],old=x.cp;
   x.cp=Math.max(0,x.cp+delta);
   if(x.cp!==old)trackerLog(`${trackerSideName(side)} CP ${delta>0?"+":""}${delta} → ${x.cp}`);
@@ -124,6 +128,7 @@ function hearthkynLuggerBonusEligible(side){
  return !!(battleRoster&&trackerTeamId(side)==="hs"&&Array.isArray(battleRoster[side])&&battleRoster[side].includes("lugger"));
 }
 function applyHearthkynLuggerCP(side){
+ if(syncLocked(side))return;
  const m=ensureMatchTracker(),x=m.sides[side];
  if(m.tp!==1||!hearthkynLuggerBonusEligible(side)||x.hearthkynLuggerCPGranted)return;
  x.hearthkynLuggerCPGranted=true;
@@ -137,6 +142,7 @@ function setTrackerInitiative(side){
   saveMatchTracker();refreshMatchUI();
 }
 function changeInitiativeCard(side,card,delta){
+  if(syncLocked(side))return;
   const m=ensureMatchTracker(),x=m.sides[side],old=x.cards[card]||0,next=Math.max(0,old+delta);
   if(next===old)return;
   x.cards[card]=next;
@@ -144,6 +150,7 @@ function changeInitiativeCard(side,card,delta){
   saveMatchTracker();refreshMatchUI();
 }
 function toggleTrackerPloy(side,id,kind="戰略計謀"){
+  if(syncLocked(side))return;
   const m=ensureMatchTracker(),x=m.sides[side],t=trackerTeam(side);
   if(!["戰略計謀","交戰計謀"].includes(kind))return;
   const ploy=[...(t?.ploys||[]),...(t?.ploys2||[])].find(p=>p[0]===id&&p[2]===kind);
@@ -154,14 +161,17 @@ function toggleTrackerPloy(side,id,kind="戰略計謀"){
   else{bucket.push(id);trackerLog(`${trackerSideName(side)}使用${kind}：${ploy[1]}`)}
   saveMatchTracker();refreshMatchUI();
 }
+function clearTurnMarks(x){
+  x.usedPloys=[];x.usedFirefightPloys=[];x.usedStrategicGambits=x.usedStrategicGambits.filter(id=>id.endsWith(":battle"));
+}
 function nextTurningPoint(){
   const m=ensureMatchTracker();if(m.tp>=4)return;
-  m.tp++;["my","enemy"].forEach(side=>{m.sides[side].usedPloys=[];m.sides[side].usedFirefightPloys=[];m.sides[side].usedStrategicGambits=m.sides[side].usedStrategicGambits.filter(id=>id.endsWith(":battle"));});
+  m.tp++;["my","enemy"].forEach(side=>clearTurnMarks(m.sides[side]));
   trackerLog(`進入 TP${m.tp}（已清除上一 TP 的戰略、交戰計謀及每 TP 戰略計劃使用標記）`);
   saveMatchTracker();refreshMatchUI();
 }
 function startNewMatch(){
-  if(battleRoster){beginBattleSetup();return}
+  if(battleRoster||syncActive()){beginBattleSetup();return}
   if(!confirm("開始新對戰？將清除目前 TP、VP、CP、先手、先手卡、戰略計謀與戰鬥紀錄；雙方目前選擇的裝備會保留。"))return;
   S.matchTracker={tp:1,initiative:"my",sides:{my:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]},enemy:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]}},log:[]};
   saveMatchTracker();render();
@@ -221,6 +231,7 @@ function teamStrategicGambits(team,side){
  return rows;
 }
 function toggleStrategicGambit(side,id){
+ if(syncLocked(side))return;
  const m=ensureMatchTracker(),x=m.sides[side];
  const gambit=teamStrategicGambits(trackerTeam(side),side).find(g=>g.id===id);
  if(!gambit)return;
@@ -247,8 +258,8 @@ function trackerStrategicGambitRows(side){
 function trackerSidePanel(side){
   const m=ensureMatchTracker(),x=m.sides[side],t=trackerTeam(side);
   const cards=INITIATIVE_CARDS.map(c=>`<div class="tracker-card-row"><span>${esc(c)}</span><div class="tracker-stepper"><button onclick="changeInitiativeCard('${side}','${c}',-1)" ${x.cards[c]?"":"disabled"}>−</button><b>${x.cards[c]}</b><button onclick="changeInitiativeCard('${side}','${c}',1)">＋</button></div></div>`).join("");
-  return `<section class="tracker-side ${m.initiative===side?"initiative":""}">
-    <div class="tracker-side-head"><div><b>${trackerSideName(side)} · ${esc(t?.name||"")}</b><small>${m.initiative===side?"先手":"非先手"}</small></div><button class="tracker-init" onclick="setTrackerInitiative('${side}')">設為先手</button></div>
+  return `<section class="tracker-side ${m.initiative===side?"initiative":""}" data-side="${side}">
+    <div class="tracker-side-head"><div><b>${trackerSideName(side)} · ${esc(t?.name||"")}</b><small>${m.initiative===side?"先手":"非先手"}${syncLocked(side)?" · 由對手更新":""}</small></div><button class="tracker-init" onclick="setTrackerInitiative('${side}')">設為先手</button></div>
     <div class="tracker-cp tracker-vp"><span>VP</span><button onclick="changeTrackerVP('${side}',-1)" ${x.vp?"":"disabled"}>−</button><b>${x.vp}</b><button onclick="changeTrackerVP('${side}',1)">＋</button></div>
     <div class="tracker-cp"><span>CP</span><button onclick="changeTrackerCP('${side}',-1)" ${x.cp?"":"disabled"}>−</button><b>${x.cp}</b><button onclick="changeTrackerCP('${side}',1)">＋</button></div>
     ${hearthkynLuggerBonusEligible(side)?`<div class="tracker-lugger-bonus"><span>搬運士 · 裝備齊全（首個戰略階段就緒步驟）</span><button type="button" onclick="applyHearthkynLuggerCP('${side}')" ${m.tp!==1||x.hearthkynLuggerCPGranted?"disabled":""}>${x.hearthkynLuggerCPGranted?"✓ 已領取 +1 CP":m.tp!==1?"已過 TP1，無法補領":"領取 +1 CP"}</button></div>`:""}
@@ -271,6 +282,7 @@ function renderMatchTracker(){
     <div class="tracker-sides">${trackerSidePanel("my")}${trackerSidePanel("enemy")}</div>
     <details class="tracker-history" ${historyWasOpen?"open":""}><summary>本局紀錄 <span>${m.log.length}</span></summary><div class="tracker-log">${logs||'<div class="tracker-empty">尚無紀錄</div>'}</div></details>
   </details>`;
+  syncLockControls(root);
 }
 
 const NAV_GROUPS={
@@ -1004,7 +1016,7 @@ function ensureMatchMission(){
   if(!CRIT_OPS.some(x=>x[0]===m.crit))m.crit=null;
   return m;
 }
-function saveMatchMission(){localStorage.setItem(MISSION_KEY,JSON.stringify(ensureMatchMission()))}
+function saveMatchMission(){localStorage.setItem(MISSION_KEY,JSON.stringify(ensureMatchMission()));syncPush()}
 // A redraw never returns the current result unless it is the only choice.
 function drawOther(pool,current){
   const rest=pool.filter(x=>x!==current),from=rest.length?rest:pool;
@@ -1069,16 +1081,19 @@ function selectedTacOp(side){
 }
 function tacOpRevealed(side){return !battleDraft&&!!selectedTacOp(side)&&ensureMatchTracker().sides[side].tacOpRevealed}
 function setTacOp(side,id){
+  if(syncLocked(side))return;
   if(battleDraft)battleDraft.tacOps={...battleDraft.tacOps,[side]:id};
   else{const x=ensureMatchTracker().sides[side];x.tacOp=id;x.tacOpRevealed=false;saveMatchTracker()}
   refreshTacOps();
 }
 function chooseTacOp(side,id){if(tacOpOptions(side).some(x=>x[3]===id))setTacOp(side,id)}
 function clearTacOp(side){
+  if(syncLocked(side))return;
   if(!battleDraft&&!confirm(`重新選擇${trackerSideName(side)}的 Tac Op？目前的選擇會清除。`))return;
   setTacOp(side,"");
 }
 function revealTacOp(side){
+  if(syncLocked(side))return;
   const op=selectedTacOp(side);
   if(battleDraft||!op||tacOpRevealed(side))return;
   ensureMatchTracker().sides[side].tacOpRevealed=true;
@@ -1094,18 +1109,20 @@ function tacOpTitle(op){return `${esc(op[4])} <span class="meta">${esc(op[5])} �
 function tacOpSide(side){
   const op=selectedTacOp(side),name=trackerSideName(side);
   const head=`<h4>${name} · ${esc(TEAMS[rosterTeam(side)]?.name||"")}</h4>`;
+  if(side==="enemy"&&syncActive()&&(battleDraft||syncPlaying())&&!tacOpRevealed(side))return `<section class="tac-op-side" data-side="${side}">${head}<p class="mission-empty">${battleDraft?"由對手在自己的手機選擇。":ensureMatchTracker().sides.enemy.tacOpHidden?"✓ 對手已選擇，尚未揭示。":"對手尚未選擇。"}</p></section>`;
   if(!op)return `<section class="tac-op-side" data-side="${side}">${head}<p class="mission-empty">${side==="my"?"從小隊原型可用的 Tac Ops 選 1 個。":"敵方還沒揭示時可以先留空，揭示後再回來記錄。"}</p>${tacOpOptions(side).map(x=>`<div class="tracker-ploy-entry"><div class="tracker-ploy-line"><button type="button" class="tac-op-choice" onclick="chooseTacOp('${side}','${x[3]}')">${tacOpTitle(x)}</button><button type="button" class="tracker-ploy-view" aria-expanded="false" onclick="publicPloyDetail(this)">查看效果</button></div><div class="tracker-ploy-effect" hidden>${tacOpContent(x)}</div></div>`).join("")}</section>`;
   const revealed=tacOpRevealed(side);
   return `<section class="tac-op-side" data-side="${side}">${head}<div class="tracker-ploy-entry"><p class="tac-op-status">${revealed?`<b>${tacOpTitle(op)}</b>已揭示`:"<b>✓ 已選擇</b>內容已隱藏，避免對手看到"}</p>
-    <div class="mission-actions"><button type="button" class="tracker-ploy-view" aria-expanded="false" onclick="publicPloyDetail(this)">查看效果</button>${battleDraft||revealed?"":`<button type="button" class="mission-draw" onclick="revealTacOp('${side}')">揭示</button>`}<button type="button" onclick="clearTacOp('${side}')">重新選擇</button></div>
+    <div class="mission-actions"><button type="button" class="tracker-ploy-view" aria-expanded="false" onclick="publicPloyDetail(this)">查看效果</button>${battleDraft||revealed?"":`<button type="button" class="mission-draw" onclick="revealTacOp('${side}')">揭示</button>`}${syncLocked(side)?"":`<button type="button" onclick="clearTacOp('${side}')">重新選擇</button>`}</div>
     <div class="tracker-ploy-effect" hidden><b>${tacOpTitle(op)}</b><br>${tacOpContent(op)}</div></div></section>`;
 }
 function tacOpPanel(){
-  return `<section id="matchTacOps" class="match-mission"><h3>本場 Tac Op</h3><p class="mission-empty">${battleDraft?"雙方各自秘密選擇，也可以開始對戰後再到「地圖任務」選擇。":"揭示之後，才會出現在「公開資訊」與戰鬥紀錄。"}</p><div class="tac-op-sides">${tacOpSide("my")}${tacOpSide("enemy")}</div></section>`;
+  return `<section id="matchTacOps" class="match-mission"><h3>本場 Tac Op</h3><p class="mission-empty">${battleDraft?(syncActive()?"秘密選擇自己的 Tac Op，揭示前對手只會看到你已選擇。":"雙方各自秘密選擇。")+"也可以開始對戰後再到「地圖任務」選擇。":"揭示之後，才會出現在「公開資訊」與戰鬥紀錄。"}</p><div class="tac-op-sides">${tacOpSide("my")}${tacOpSide("enemy")}</div></section>`;
 }
 // Public information: says whether a Tac Op was chosen, and names it only once revealed.
 function publicTacOp(side){
   const op=selectedTacOp(side);
+  if(!op&&syncLocked(side))return `<span class="tracker-empty">${ensureMatchTracker().sides[side].tacOpHidden?"已秘密選擇，尚未揭示":"尚未選擇"}</span>`;
   if(!op)return '<span class="tracker-empty">尚未選擇（可在「地圖任務」選擇）</span>';
   if(!tacOpRevealed(side))return '<span class="tracker-empty">已秘密選擇，尚未揭示</span>';
   return `<div class="tracker-ploy-entry"><div class="tracker-ploy-line"><b>${tacOpTitle(op)}</b><button type="button" class="tracker-ploy-view" aria-expanded="false" onclick="publicPloyDetail(this)">查看效果</button></div><div class="tracker-ploy-effect" hidden>${tacOpContent(op)}</div></div>`;
@@ -1612,11 +1629,12 @@ function battleSelectedList(side){
 function beginBattleSetup(){
   if(battleRoster&&!confirm("重新建立對戰？現有出戰名單會被取代，完成設定時將重置本局紀錄。"))return;
   // Keep the previous match until the replacement is confirmed and finished.
-  battleDraftTeams={my:battleRoster?.myTeam||S.myTeam,enemy:battleRoster?.enemyTeam||S.enemyTeam};
-  battleDraft={my:initialDraft("my"),enemy:initialDraft("enemy"),enemySkipped:false,step:0,tacOps:{my:"",enemy:""}};
+  if(syncSession?.readyNo)return;
+  battleDraftTeams={my:battleRoster?.myTeam||S.myTeam,enemy:syncSession?.peer?.team||battleRoster?.enemyTeam||S.enemyTeam};
+  battleDraft={my:initialDraft("my"),enemy:syncActive()?[]:initialDraft("enemy"),enemySkipped:syncActive(),step:0,tacOps:{my:"",enemy:""}};
   battleWeaponDraft={my:{},enemy:{}};battleMarkDraft={my:{},enemy:{}};battleChapterDraft={my:{primary:"",secondary:""},enemy:{primary:"",secondary:""}};battlePicker=null;
   battleEquipmentDraft={my:[],enemy:[]};battleEquipmentOptionsDraft={my:{},enemy:{}};battleEquipmentFilters={my:"all",enemy:"all"};
-  S.view="match";render();
+  S.view="match";syncPush();render();
 }
 function toggleDraftOperative(side,id){
   if(!battleDraft)return;
@@ -1628,23 +1646,25 @@ function battleSetupNext(){
   if(!battleDraft)return;
   if(battleDraft.step===1&&(!battleDraft.my.length||rosterError("my"))){alert(rosterError("my")||"請至少選擇一名我方特工。");return}
   if(battleDraft.step===2&&!battleDraft.enemySkipped&&(!battleDraft.enemy.length||rosterError("enemy"))){alert(rosterError("enemy")||"請選擇敵方特工，或勾選略過敵方編隊。");return}
-  if(battleDraft.step===2){
+  if(battleDraft.step===2||(battleDraft.step===1&&syncActive())){
    const error=battleWeaponValidationError();
    if(error){alert(error);return;}
   }
   if(battleDraft.step===3){const err=battleEquipmentError();if(err){alert(err);return;}}
-  if(battleDraft.step<4)battleDraft.step++;
+  // In a room the opponent prepares their own roster, so step 2 is skipped.
+  if(battleDraft.step<4)battleDraft.step+=battleDraft.step===1&&syncActive()?2:1;
   render();
 }
-function battleSetupBack(){if(battleDraft){battleDraft.step=Math.max(0,battleDraft.step-1);render()}}
+function battleSetupBack(){if(battleDraft){battleDraft.step=Math.max(0,battleDraft.step-(battleDraft.step===3&&syncActive()?2:1));render()}}
 function cancelBattleSetup(){
  if(!battleDraft)return;
  battleDraft=null;battleDraftTeams=null;battlePicker=null;
  battleWeaponDraft={my:{},enemy:{}};battleMarkDraft={my:{},enemy:{}};battleChapterDraft={my:{primary:"",secondary:""},enemy:{primary:"",secondary:""}};
  battleEquipmentDraft=null;battleEquipmentOptionsDraft=null;
- render();
+ syncPush();render();
 }
 function changeBattleSetupTeam(side,id){
+ if(side==="enemy"&&syncActive())return;
  if(!battleDraft||battleDraft.step!==0||!TEAMS[id])return;
  battleDraftTeams[side]=id;
  battleDraft[side]=initialDraft(side);
@@ -1653,7 +1673,7 @@ function changeBattleSetupTeam(side,id){
  battleChapterDraft[side]={primary:"",secondary:""};
  battleDraft.kustom={...battleDraft.kustom,[side]:""};
  battleDraft.tacOps={...battleDraft.tacOps,[side]:""};
- render();
+ syncPush();render();
 }
 function battleTeamPicker(side){
  const selected=rosterTeam(side);
@@ -1940,6 +1960,7 @@ function chooseChapterTactic(side,slot,value){
 }
 // In-match chapter tactics are public, editable state. Keep setup drafts separate.
 function changeLiveChapterTactic(side,slot,value){
+ if(syncLocked(side))return;
  if(!battleRoster||!["my","enemy"].includes(side)||!["primary","secondary"].includes(slot))return;
  if((side==="my"?battleRoster.myTeam:battleRoster.enemyTeam)!=="aod"||battleRoster[side]===null)return;
  if(!AOD_CHAPTER_TACTICS.includes(value))return;
@@ -1959,7 +1980,7 @@ function changeLiveChapterTactic(side,slot,value){
 function liveChapterTacticsPanel(side){
  if(!battleRoster||battleRoster[side]===null||(side==="my"?battleRoster.myTeam:battleRoster.enemyTeam)!=="aod")return "";
  const t=battleRoster.chapterTactics?.[side]||{primary:"",secondary:""};
- const field=(slot,title)=>`<label class="battle-chapter-choice"><span>${title}</span><select aria-label="${side==="my"?"我方":"敵方"}${title}" onchange="changeLiveChapterTactic('${side}','${slot}',this.value)"><option value="" disabled ${!t[slot]?"selected":""}>請選擇</option>${AOD_CHAPTER_TACTICS.map(name=>`<option value="${esc(name)}" ${t[slot]===name?"selected":""} ${t[slot==="primary"?"secondary":"primary"]===name?"disabled":""}>${esc(name)}</option>`).join("")}</select></label>`;
+ const field=(slot,title)=>`<label class="battle-chapter-choice"><span>${title}</span><select aria-label="${side==="my"?"我方":"敵方"}${title}" ${syncLocked(side)?"disabled":""} onchange="changeLiveChapterTactic('${side}','${slot}',this.value)"><option value="" disabled ${!t[slot]?"selected":""}>請選擇</option>${AOD_CHAPTER_TACTICS.map(name=>`<option value="${esc(name)}" ${t[slot]===name?"selected":""} ${t[slot==="primary"?"secondary":"primary"]===name?"disabled":""}>${esc(name)}</option>`).join("")}</select></label>`;
  return `<section class="battle-chapter-picker"><h3>${side==="my"?"我方":"敵方"} · 死亡天使戰團戰術</h3><div class="battle-chapter-grid">${field("primary","首要戰團戰術")}${field("secondary","次要戰團戰術")}</div><small>對戰中可修改；變更會保存並加入戰鬥紀錄，不會重置本局數值。</small></section>`;
 }
 // Nobz Mob "Kustom": one weapon rule shared by every Boss Nob's kustom choppa for the battle.
@@ -2034,7 +2055,7 @@ function finishBattleSetup(){
   if(weaponError){alert(weaponError);return;}
   const equipmentError=battleEquipmentError();if(equipmentError){alert(equipmentError);return;}
   for(const side of ["my","enemy"]){const error=chapterTacticsError(side)||nobzKustomError(side);if(error){alert(error);return;}}
-  if(!confirm("開始對戰並重置本局 TP、VP、CP 與戰鬥紀錄？"))return;
+  if(!syncActive()&&!confirm("開始對戰並重置本局 TP、VP、CP 與戰鬥紀錄？"))return;
   for(const side of ["my","enemy"]){
    (battleDraft[side]||[]).forEach((id,index)=>{
     const op=rosterOps(side).find(o=>o.id===id);
@@ -2045,14 +2066,21 @@ function finishBattleSetup(){
     }
    });
   }
-  battleRoster={myTeam:battleDraftTeams.my,enemyTeam:battleDraftTeams.enemy,my:[...battleDraft.my],enemy:battleDraft.enemySkipped?null:[...battleDraft.enemy],weapons:JSON.parse(JSON.stringify(battleWeaponDraft)),marks:JSON.parse(JSON.stringify(battleMarkDraft)),chapterTactics:JSON.parse(JSON.stringify(battleChapterDraft)),kustom:Object.fromEntries(["my","enemy"].map(side=>[side,nobzKustomNeeded(side)?battleDraft.kustom[side]:""])),equipment:JSON.parse(JSON.stringify(battleEquipmentDraft)),equipmentOptions:JSON.parse(JSON.stringify(battleEquipmentOptionsDraft))};
+  const roster={myTeam:battleDraftTeams.my,enemyTeam:battleDraftTeams.enemy,my:[...battleDraft.my],enemy:battleDraft.enemySkipped?null:[...battleDraft.enemy],weapons:JSON.parse(JSON.stringify(battleWeaponDraft)),marks:JSON.parse(JSON.stringify(battleMarkDraft)),chapterTactics:JSON.parse(JSON.stringify(battleChapterDraft)),kustom:Object.fromEntries(["my","enemy"].map(side=>[side,nobzKustomNeeded(side)?battleDraft.kustom[side]:""])),equipment:JSON.parse(JSON.stringify(battleEquipmentDraft)),equipmentOptions:JSON.parse(JSON.stringify(battleEquipmentOptionsDraft))},tacOps={...battleDraft.tacOps};
+  if(syncActive()){syncSetReady(roster,tacOps.my||"");return}
+  commitBattle(roster,tacOps);
+  render();
+}
+// Replace the running match. In a synced match this happens on both phones once both players are ready.
+function commitBattle(roster,tacOps,initiative="my",logMission=true){
+  battleRoster=roster;
   localStorage.setItem(ROSTER_KEY,JSON.stringify(battleRoster));
-  const tacOps={...battleDraft.tacOps};
-  battleDraft=null;battleDraftTeams=null;battleEquipmentDraft=null;battleEquipmentOptionsDraft=null;
+  battleDraft=null;battleDraftTeams=null;battlePicker=null;battleEquipmentDraft=null;battleEquipmentOptionsDraft=null;
   S.matchTracker={tp:1,initiative:"my",sides:{my:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]},enemy:{cp:0,vp:0,cards:{"重擲":0,"+1/-1":0,"+2/-2":0,"+3/-3":0},usedPloys:[],usedFirefightPloys:[],usedStrategicGambits:[]}},log:[]};
+  S.matchTracker.initiative=initiative;
   for(const side of ["my","enemy"])S.matchTracker.sides[side].tacOp=tacOps[side]||"";
-  const mission=missionSummary();if(mission)trackerLog(`本場配置：${mission}`);
-  saveMatchTracker();S.matchTab="roster";render();
+  const mission=missionSummary();if(mission&&logMission)trackerLog(`本場配置：${mission}`);
+  saveMatchTracker();S.matchTab="roster";
 }
 // Equipment is chosen as part of the match setup, not on the general reference page.
 let battleEquipmentDraft=null,battleEquipmentOptionsDraft=null,battleEquipmentFilters={my:"all",enemy:"all"};
@@ -2291,19 +2319,19 @@ function battleEquipmentReview(side){
 }
 function renderBattleSetup(){
   const d=battleDraft,side=d.step===1?"my":"enemy";
-  if(d.step===0)return `<div class="battle-setup"><h2>① 選擇本場雙方小隊</h2><p>在這裡決定雙方小隊。進入下一步後就鎖定；若要修改，請按「上一步」回來。</p><div class="battle-team-picker-grid">${battleTeamPicker("my")}${battleTeamPicker("enemy")}</div><button onclick="battleSetupNext()">確認小隊，下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
+  if(d.step===0)return `<div class="battle-setup">${syncActive()?syncPanel():""}<h2>① 選擇本場${syncActive()?"我方":"雙方"}小隊</h2><p>在這裡決定${syncActive()?"我方":"雙方"}小隊。進入下一步後就鎖定；若要修改，請按「上一步」回來。</p><div class="battle-team-picker-grid">${battleTeamPicker("my")}${syncActive()?syncPeerTeamBox():battleTeamPicker("enemy")}</div><button onclick="battleSetupNext()">確認小隊，下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   if(d.step===3){
-    return `<div class="battle-setup"><h2>④ 選擇本場裝備</h2><p>每方一般最多四項；部分特工（例如守望軍士、搬運士、引導手）可讓你多選一項。通用手雷等裝備需要完成內部選項。此步驟不會修改原本規則查詢頁的裝備清單。</p><div class="battle-review-grid">${battleEquipmentSide("my")}${battleEquipmentSide("enemy")}</div><div id="battleEquipmentDialogRoot"></div>${battleEquipmentError()?`<p class="battle-validation">${esc(battleEquipmentError())}</p>`:""}<button onclick="battleSetupBack()">上一步</button> <button onclick="battleSetupNext()" ${battleEquipmentError()?"disabled":""}>下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
+    return `<div class="battle-setup"><h2>${syncActive()?"③":"④"} 選擇本場裝備</h2><p>每方一般最多四項；部分特工（例如守望軍士、搬運士、引導手）可讓你多選一項。通用手雷等裝備需要完成內部選項。此步驟不會修改原本規則查詢頁的裝備清單。</p><div class="battle-review-grid">${battleEquipmentSide("my")}${syncActive()?"":battleEquipmentSide("enemy")}</div><div id="battleEquipmentDialogRoot"></div>${battleEquipmentError()?`<p class="battle-validation">${esc(battleEquipmentError())}</p>`:""}<button onclick="battleSetupBack()">上一步</button> <button onclick="battleSetupNext()" ${battleEquipmentError()?"disabled":""}>下一步 →</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   }
   if(d.step===4){
-    return `<div class="battle-setup"><h2>⑤ 確認本場編隊與裝備</h2><p>已檢查基本編成條件。${[rosterTeam("my"),rosterTeam("enemy")].includes("xv26")?"XV26 已檢查主武器二選一及融合砲最多兩把。":""}${[rosterTeam("my"),rosterTeam("enemy")].includes("aod")?"死亡天使已檢查目前支援的仲裁者步槍及軍士近戰武器選擇。":""}尚未支援的武器及特殊限制仍須依「編成規則」核對。</p>
-    <div class="battle-review-grid">${battleSetupSummarySide("my")}${battleSetupSummarySide("enemy")}</div>
+    return `<div class="battle-setup">${syncActive()?syncPanel():""}<h2>${syncActive()?"④":"⑤"} 確認本場編隊與裝備</h2><p>已檢查基本編成條件。${[rosterTeam("my"),rosterTeam("enemy")].includes("xv26")?"XV26 已檢查主武器二選一及融合砲最多兩把。":""}${[rosterTeam("my"),rosterTeam("enemy")].includes("aod")?"死亡天使已檢查目前支援的仲裁者步槍及軍士近戰武器選擇。":""}尚未支援的武器及特殊限制仍須依「編成規則」核對。</p>
+    <div class="battle-review-grid">${battleSetupSummarySide("my")}${syncActive()?"":battleSetupSummarySide("enemy")}</div>
     <div class="battle-review-grid">${battleEquipmentReview("my")}${battleEquipmentReview("enemy")}</div>
     <div class="battle-review-grid">${chapterTacticsPicker("my")}${nobzKustomPicker("my")}${chapterTacticsPicker("enemy")}${nobzKustomPicker("enemy")}</div>
     ${matchMissionPanel()}
     ${tacOpPanel()}
     <p class="battle-review-note">請確認雙方特工及已設定的武器。尚未支援配置的職位會顯示預設武器資料，請自行核對合法性。</p>
-    <button onclick="battleSetupBack()">返回修改</button> <button onclick="finishBattleSetup()" ${["my","enemy"].some(x=>chapterTacticsError(x)||nobzKustomError(x))?'disabled title="請先完成上方的必要選擇"':''}>確認並開始對戰</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
+    <button onclick="battleSetupBack()">返回修改</button> <button onclick="finishBattleSetup()" ${["my","enemy"].some(x=>chapterTacticsError(x)||nobzKustomError(x))?'disabled title="請先完成上方的必要選擇"':''}>${syncActive()?"準備好":"確認並開始對戰"}</button> <button onclick="cancelBattleSetup()">取消設定</button></div>`;
   }
   const ops=rosterOps(side),chosen=d[side];
   return `<div class="battle-setup"><h2>${d.step===1?"② 選擇我方出戰特工":"③ 選擇敵方出戰特工"}</h2>
@@ -2344,7 +2372,13 @@ function showRosterSide(side){
 function renderMatchHub(){
   const m=ensureMatchTracker();
   const root=document.querySelector("#content");
+  if(syncSession?.readyNo){root.innerHTML=syncWaitingView();return}
   if(battleDraft){root.innerHTML=renderBattleSetup();return}
+  root.innerHTML=matchHubMarkup();
+  syncLockControls(root);
+}
+function matchHubMarkup(){
+  const m=ensureMatchTracker();
   // Match roster remains tied to its original teams; team selectors are locked while active.
   const tabs=`<div class="match-hub-tabs"><button class="match-hub-tab ${S.matchTab==="roster"?"on":""}" onclick="setMatchTab('roster')">本場特工</button><button class="match-hub-tab ${S.matchTab==="mission"?"on":""}" onclick="setMatchTab('mission')">地圖任務</button><button class="match-hub-tab ${S.matchTab==="log"?"on":""}" onclick="setMatchTab('log')">戰鬥紀錄</button><button class="match-hub-tab ${S.matchTab==="equipment"?"on":""}" onclick="setMatchTab('equipment')">雙方裝備</button><button class="match-hub-tab ${S.matchTab==="public"?"on":""}" onclick="setMatchTab('public')">公開資訊</button></div>`;
   let body="";
@@ -2357,10 +2391,10 @@ function renderMatchHub(){
   }else if(S.matchTab==="public"){
     body=`<div class="match-public"><div class="battle-chapter-public-grid">${liveChapterTacticsPanel("my")}${liveNobzKustomPanel("my")}${liveChapterTacticsPanel("enemy")}${liveNobzKustomPanel("enemy")}</div><div class="tracker-toolbar"><div class="tracker-tp"><b>TP ${m.tp}</b><button onclick="nextTurningPoint()" ${m.tp>=4?"disabled":""}>下一轉折點 →</button></div><button class="tracker-reset" onclick="startNewMatch()">開始新對戰</button></div><div class="tracker-sides">${trackerSidePanel("my")}${trackerSidePanel("enemy")}</div></div>`;
   }else{
-    const logs=m.log.map(e=>`<div class="battle-log-row"><span class="battle-log-tp">TP${e.tp}</span><div class="battle-log-text">${esc(e.text)}</div><div class="battle-log-meta"><small>${esc(e.at||"")}</small><button class="battle-log-remove" onclick="removeMatchLog('${e.id}')" aria-label="移除這筆紀錄" title="移除紀錄">移除</button></div></div>`).join("");
+    const logs=m.log.map(e=>`<div class="battle-log-row"><span class="battle-log-tp">TP${e.tp}</span><div class="battle-log-text">${esc(e.text)}</div><div class="battle-log-meta"><small>${esc(e.at||"")}</small>${e.remote&&syncPlaying()?"":`<button class="battle-log-remove" onclick="removeMatchLog('${e.id}')" aria-label="移除這筆紀錄" title="移除紀錄">移除</button>`}</div></div>`).join("");
     body=`<div class="battle-log-summary"><span>我方 ${m.sides.my.vp} VP · ${m.sides.my.cp} CP</span><span>敵方 ${m.sides.enemy.vp} VP · ${m.sides.enemy.cp} CP</span><span>共 ${m.log.length} 筆</span></div><div class="manual-log"><input id="manualMatchLog" maxlength="120" placeholder="手動記錄事件…" onkeydown="if(event.key==='Enter')addManualMatchLog()"><button onclick="addManualMatchLog()">＋ 新增紀錄</button></div><div class="battle-log-list">${logs||'<div class="tracker-empty battle-log-empty">尚無戰鬥紀錄。你可以手動記事，或調整 VP、CP、先手與戰略計謀讓系統自動記錄。</div>'}</div>`;
   }
-  root.innerHTML=`<div class="match-hub"><div class="match-hub-head"><div><div class="flow-eyebrow">MATCH</div><h2>本局對戰</h2><p>戰鬥紀錄、雙方所選裝備與對戰公開資訊集中在這裡，桌邊不必再往上找。</p></div><div class="match-hub-status"><b>TP ${m.tp} · ${trackerSideName(m.initiative)}先手</b><span>我 ${m.sides.my.vp}VP / ${m.sides.my.cp}CP · 敵 ${m.sides.enemy.vp}VP / ${m.sides.enemy.cp}CP</span>${missionSummary()?`<span>${esc(missionSummary())}</span>`:""}</div></div>${battleRoster?"":`<div class="battle-start-cta"><button onclick="beginBattleSetup()">開始新對戰・選擇出戰特工</button></div>`}${tabs}${body}</div>`;
+  return `<div class="match-hub"><div class="match-hub-head"><div><div class="flow-eyebrow">MATCH</div><h2>本局對戰</h2><p>戰鬥紀錄、雙方所選裝備與對戰公開資訊集中在這裡，桌邊不必再往上找。</p></div><div class="match-hub-status"><b>TP ${m.tp} · ${trackerSideName(m.initiative)}先手</b><span>我 ${m.sides.my.vp}VP / ${m.sides.my.cp}CP · 敵 ${m.sides.enemy.vp}VP / ${m.sides.enemy.cp}CP</span>${missionSummary()?`<span>${esc(missionSummary())}</span>`:""}</div></div>${syncPanel()}${battleRoster?"":`<div class="battle-start-cta"><button onclick="beginBattleSetup()">開始新對戰・選擇出戰特工</button></div>`}${tabs}${body}</div>`;
 }
 
 function globalRuleItems(){
@@ -2573,20 +2607,75 @@ function setupPWA(){
     }
   });
 
-  if("serviceWorker" in navigator){
-    window.addEventListener("load",async()=>{
-      try{
-        const reg=await navigator.serviceWorker.register("./service-worker.js");
-        await reg.update();
-        let refreshing=false;
-        navigator.serviceWorker.addEventListener("controllerchange",()=>{
-          if(refreshing)return;
-          refreshing=true;
-          location.reload();
-        });
-      }catch(err){console.error(err)}
-    });
+  document.querySelector("#appVersion").textContent=`v${APP_VERSION}`;
+  document.querySelector("#updateBtn").addEventListener("click",()=>checkForUpdate(true));
+  document.querySelector("#updateNow").addEventListener("click",applyUpdate);
+  document.querySelector("#updateLater").addEventListener("click",()=>{document.querySelector("#updateBanner").hidden=true});
+  if(!("serviceWorker" in navigator))return;
+  let hadController=Boolean(navigator.serviceWorker.controller),reloading=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    // The first install also takes control of the page; only a replacement needs a reload.
+    if(!hadController){hadController=true;return}
+    if(reloading)return;
+    reloading=true;location.reload();
+  });
+  window.addEventListener("load",async()=>{
+    try{
+      swRegistration=await navigator.serviceWorker.register("./service-worker.js",{updateViaCache:"none"});
+      const watch=worker=>worker?.addEventListener("statechange",showUpdateIfReady);
+      watch(swRegistration.installing);
+      swRegistration.addEventListener("updatefound",()=>watch(swRegistration.installing));
+      checkForUpdate();
+    }catch(err){console.error(err)}
+  });
+  // An installed app is usually resumed, not reloaded, so check again whenever it comes back to the front.
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-lastUpdateCheck>60000)checkForUpdate()});
+}
+
+// Keep in step with VERSION.txt and the cache name in service-worker.js.
+const APP_VERSION="2.20.0";
+let swRegistration=null,lastUpdateCheck=0,updateLabelTimer=0;
+function setUpdateLabel(text,temporary=false){
+  const btn=document.querySelector("#updateBtn");
+  clearTimeout(updateLabelTimer);
+  btn.textContent=text;
+  if(temporary)updateLabelTimer=setTimeout(()=>{btn.textContent="檢查更新"},3000);
+}
+function showUpdateIfReady(){
+  if(!swRegistration?.waiting||!navigator.serviceWorker.controller)return false;
+  document.querySelector("#updateBanner").hidden=false;
+  setUpdateLabel("有新版本");
+  return true;
+}
+function workerSettled(worker){
+  return new Promise(resolve=>{
+    const done=()=>{if(worker.state!=="installing")resolve(worker.state)};
+    worker.addEventListener("statechange",done);done();
+  });
+}
+async function checkForUpdate(manual=false){
+  if(!swRegistration){if(manual)setUpdateLabel("此瀏覽器不支援",true);return}
+  lastUpdateCheck=Date.now();
+  if(manual)setUpdateLabel("檢查中…");
+  try{
+    await swRegistration.update();
+    const worker=swRegistration.installing;
+    if(worker){
+      if(manual)setUpdateLabel("下載新版本中…");
+      if(await workerSettled(worker)==="redundant")throw new Error("update download failed");
+    }
+    if(!showUpdateIfReady()&&manual)setUpdateLabel("已是最新版本",true);
+  }catch(err){
+    if(!showUpdateIfReady()&&manual)setUpdateLabel(navigator.onLine?"檢查失敗，請再試":"目前離線",true);
   }
+}
+function applyUpdate(){
+  if(battleDraft&&!confirm("正在建立對戰，現在更新會遺失尚未完成的設定。要更新嗎？"))return;
+  const btn=document.querySelector("#updateNow");
+  btn.disabled=true;btn.textContent="更新中…";
+  swRegistration?.waiting?.postMessage("SKIP_WAITING");
+  // controllerchange normally reloads at once; this covers an update another tab already applied.
+  setTimeout(()=>location.reload(),4000);
 }
 
 (()=>{
@@ -2594,6 +2683,7 @@ function setupPWA(){
     loadData();
     bindUI();
     setupPWA();
+    syncInit();
     render();
   }catch(err){
     console.error(err);
