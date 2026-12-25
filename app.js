@@ -364,9 +364,10 @@ function loadData(){
     nobz: window.KT_NOBZ_MOB,
     spectre: window.KT_SPECTRE_SQUAD,
     aquilon: window.KT_TEMPESTUS_AQUILONS,
-    scout: window.KT_SCOUT_SQUAD
+    scout: window.KT_SCOUT_SQUAD,
+    wolf: window.KT_WOLF_SCOUTS
   };
-  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd || !TEAMS.nobz || !TEAMS.spectre || !TEAMS.aquilon || !TEAMS.scout) {
+  if (!TEAMS.pm || !TEAMS.aod || !TEAMS.wk || !TEAMS.mw || !TEAMS.leg || !TEAMS.dw || !TEAMS.ci || !TEAMS.cc || !TEAMS.ks || !TEAMS.rav || !TEAMS.xv26 || !TEAMS.gm || !TEAMS.hs || !TEAMS.lotd || !TEAMS.nobz || !TEAMS.spectre || !TEAMS.aquilon || !TEAMS.scout || !TEAMS.wolf) {
     throw new Error("Team data scripts did not load.");
   }
   KW = Object.fromEntries(KEYWORDS.map(x=>[x[0],{id:x[0],name:x[1],en:x[2],text:x[3]}]));
@@ -736,7 +737,7 @@ function items(){
     const rows=KILL_OP.table.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
     a.push({kind:"Kill Op",id:"ko:kill-op",s:KILL_OP,html:`<div class="card">${star("ko:kill-op")}<h3>${esc(KILL_OP.zh)} <span class="meta">${esc(KILL_OP.title)}</span></h3><div class="body">${esc(KILL_OP.body)}<div class="kill-table-wrap"><table class="kill-table"><thead><tr><th>敵方起始特工</th><th>等級 1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody>${rows}</tbody></table></div><div class="rule-supplement"><b>規則補充</b><br>${esc(KILL_OP.note)}</div></div></div>`});
   }
-  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"],"nobz":["seek","security"],"spectre":["infiltration","recon"],"aquilon":["recon","seek"],"scout":["infiltration","recon"]};
+  const TAC_ARCHETYPES={"pm":["seek","security"],"aod":["seek","security"],"wk":["security","seek"],"mw":["recon","seek"],"leg":["security","seek"],"dw":["seek","security"],"ci":["security","seek"],"cc":["recon","security"],"ks":["security","seek"],"rav":["infiltration","seek"],"xv26":["recon","infiltration"],"gm":["recon","seek"],"hs":["recon","security"],"lotd":["seek","security"],"nobz":["seek","security"],"spectre":["infiltration","recon"],"aquilon":["recon","seek"],"scout":["infiltration","recon"],"wolf":["recon","seek"]};
   const allowedTac=S.view==="team"?(TAC_ARCHETYPES[S.team]||[]):["recon","security","seek","infiltration"];
   TAC_OPS.filter(x=>allowedTac.includes(x[0])).forEach(x=>a.push({kind:"Tac Ops",id:"to:"+x[3],s:x,html:`<div class="card">${star("to:"+x[3])}<h3>${esc(x[4])} <span class="meta">${esc(x[5])}</span></h3><div class="meta">${esc(x[1])} · Tac Op</div><div class="body"><b>揭示：</b>${esc(x[6])}<br><br>${x[7]!=="—"?`<b>規則／行動：</b>${esc(x[7])}<br><br>`:""}<b>得分：</b>${esc(x[8])}${x[9]?`<div class="rule-supplement"><b>規則補充</b><br>${esc(x[9])}</div>`:""}</div></div>`}));
   UNIVERSAL_EQUIPMENT.forEach(x=>a.push({kind:"通用裝備",id:"ue:"+x[0],s:x,html:`<div class="card equipment-card">${star("ue:"+x[0])}<div class="equipment-card-head"><h3>${esc((x[3]?x[3]+" ":"")+x[1])}</h3></div><div class="meta">${esc(x[2])} · 通用裝備</div>${sharedEquipmentDescription("ue",x[0],S.team,"dictionary")}</div>`}));
@@ -1087,7 +1088,8 @@ const TEAM_ROSTER_RULES={
  "nobz":{fixed:{"killa-boss":1,"bomb-grot":1,"gun-grot":1,"knife-grot":1},slots:4,allowed:["boss-nob","dakka-boss","hacka-boss","klaw-boss","klobber-boss","skorcha-boss"],repeat:["boss-nob"],note:"固定殺戮頭目與 3 名地精（炸彈、槍、刀），另選 4 名；只有強蠻人頭目可以重複。"},
  "spectre":{fixed:{"veteran-sergeant":1,"vox-relay-beacon":1},slots:9,allowed:["field-medicae","grenadier","guide","gunner","heavy-gunner","loader","sharpshooter","stub-gunner","trooper","vox-operator"],repeat:["trooper"],note:"固定老兵軍士與通訊中繼信標，另選 9 名；只有士兵可以重複。編入引導手時，可額外選擇 1 項彈藥儲備或裝備地形。"},
  "aquilon":{fixed:{tempestor:1,"servo-sentry":1},slots:9,allowed:["grenadier","gunfighter","gunner-melta","gunner-plasma","marksman","precursor","trooper"],repeat:["trooper"],note:"固定風暴隊長與伺服哨戒砲，另選 9 名；只有傘兵可以重複，熱熔與等離子砲手可以各帶 1 名。戰鬥開始前，前三分之一的特工必須正常部署，其餘每三分之一可以部署至高處。"},
- "scout":{fixed:{sergeant:1},slots:8,allowed:["heavy-gunner-bolter","heavy-gunner-missile","hunter","sniper","tracker","warrior"],repeat:["warrior"],note:"固定 1 名軍士，另選 8 名；只有戰士可以重複，重型爆矢槍與導彈發射器重砲手可以各帶 1 名。部署特工步驟結束時，可選擇並結算最多 6 個偵查前鋒選項。"}
+ "scout":{fixed:{sergeant:1},slots:8,allowed:["heavy-gunner-bolter","heavy-gunner-missile","hunter","sniper","tracker","warrior"],repeat:["warrior"],note:"固定 1 名軍士，另選 8 名；只有戰士可以重複，重型爆矢槍與導彈發射器重砲手可以各帶 1 名。部署特工步驟結束時，可選擇並結算最多 6 個偵查前鋒選項。"},
+ "wolf":{fixed:{"fenrisian-wolf":1},slots:5,allowed:["pack-leader","fangbearer","frosteye","gunner","trapmaster","rune-priest-skjald","hunter"],repeat:["hunter"],note:"固定 1 名芬里斯狼，另選 5 名；只有獵手可以重複，狼群領袖不是必選。"}
 };
 function rosterRule(side){return TEAM_ROSTER_RULES[rosterTeam(side)]||null}
 function fixedIds(rule){return Object.entries(rule.fixed||{}).flatMap(([id,n])=>Array(n).fill(id))}

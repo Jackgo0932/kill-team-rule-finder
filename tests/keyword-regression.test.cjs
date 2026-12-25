@@ -740,4 +740,51 @@ check('twice-per-battle strategic gambits get two marks that persist for the bat
  assert.deepEqual(rows,[['rule:tactical-manoeuvre:use1',true],['rule:tactical-manoeuvre:use2',true],['rule:diversion',true]]);
 });
 
+check('Wolf Scouts are registered, complete and match the official card values',()=>{
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const worker=fs.readFileSync(path.join(__dirname,'..','service-worker.js'),'utf8');
+ assert.ok(index.includes('<option value="wolf">狼偵查</option>')&&index.includes('data/wolf_scouts.js')&&worker.includes('./data/wolf_scouts.js'));
+ assert.ok(code.includes('wolf: window.KT_WOLF_SCOUTS')&&code.includes('"wolf":["recon","seek"]'));
+ const raw=fs.readFileSync(path.join(__dirname,'..','data/wolf_scouts.js'),'utf8');
+ const sandbox={window:{}};vm.runInNewContext(raw,sandbox);
+ const t=JSON.parse(JSON.stringify(sandbox.window.KT_WOLF_SCOUTS));
+ assert.deepEqual([t.rules.length,t.ploys.filter(x=>x[2]==='戰略計謀').length,t.ploys.filter(x=>x[2]==='交戰計謀').length,t.equipment.length],[2,4,4,4]);
+ const stats=Object.fromEntries(t.operatives.map(o=>[o.id,o.stats.match(/\d+/g).join(' ')+' x'+o.weapons.length]));
+ assert.deepEqual(stats,{'fenrisian-wolf':'2 8 5 9 x1','pack-leader':'3 7 3 13 x3',fangbearer:'3 7 3 13 x2',frosteye:'3 7 3 13 x2',gunner:'3 7 3 13 x3',trapmaster:'3 7 3 13 x3','rune-priest-skjald':'3 7 3 13 x4',hunter:'3 7 3 13 x3'});
+ for(const o of t.operatives){
+  assert.ok(fs.statSync(path.join(__dirname,'..',o.image)).size>1000,o.id);
+  assert.ok(worker.includes('./'+o.image),o.image+' must be cached offline');
+ }
+ const op=id=>t.operatives.find(o=>o.id===id);
+ const blades=Object.fromEntries(t.operatives.flatMap(o=>o.weapons.filter(w=>w[0]==='格鬥刀').map(w=>[o.id,w[2]])));
+ assert.deepEqual(blades,{fangbearer:5,frosteye:4,gunner:4,trapmaster:5,hunter:5});
+ assert.deepEqual(op('rune-priest-skjald').weapons.map(w=>(w[6]||[]).join()),['','psychic','psychic','psychic']);
+ // every mention of being inside the storm must say "wholly" (August 2026 errata)
+ for(const m of raw.matchAll(/(.{0,2})位於己方風暴/g))assert.equal(m[1],'完全',raw.slice(m.index,m.index+20));
+ // text struck through in the errata must not come back
+ const frost=t.equipment.find(x=>x[0]==='frost-weapons')[2];
+ assert.ok(frost.includes('格鬥刀')&&!frost.includes('動力武器'));
+ assert.ok(!/震盪|暈眩|APL/.test(op('fangbearer').abilities.find(a=>a[0]==='精神醫術')[1]));
+ assert.ok(!t.ploys.find(x=>x[0]==='savage-fighters')[3].includes('近戰'));
+});
+
+check('Wolf Scouts roster limits are enforced and only their two gambits are tracked',()=>{
+ const block=code.match(/const TEAM_ROSTER_RULES=\{[\s\S]*?\n\};/)[0];
+ const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','data/wolf_scouts.js'),'utf8'),sandbox);
+ const team=sandbox.window.KT_WOLF_SCOUTS;
+ const box={team,ops:team.operatives,battleRoster:{my:['fenrisian-wolf','hunter'],equipment:{my:[]}}};vm.createContext(box);
+ vm.runInContext(block+'var battleDraft={my:[]};function rosterTeam(){return "wolf"}function rosterOps(){return ops}'
+  +['rosterRule','selectedCount','rosterError','teamStrategicGambits'].map(n=>functionSource(n)).join('\n'),box);
+ const err=list=>{box.list=list;return vm.runInContext('battleDraft.my=Array.from(list);rosterError("my")',box)};
+ const hunters=n=>Array(n).fill('hunter');
+ assert.equal(err(['fenrisian-wolf',...hunters(5)]),'');
+ assert.equal(err(['fenrisian-wolf','pack-leader','fangbearer','frosteye','gunner','rune-priest-skjald']),'');
+ assert.notEqual(err(['fenrisian-wolf','gunner','gunner',...hunters(3)]),'');
+ assert.notEqual(err(['fenrisian-wolf',...hunters(4)]),'');
+ assert.notEqual(err(['fenrisian-wolf','fenrisian-wolf',...hunters(4)]),'');
+ assert.notEqual(err(['pack-leader',...hunters(5)]),'');
+ const rows=JSON.parse(vm.runInContext('JSON.stringify(teamStrategicGambits(team,"my").map(x=>[x.name,x.onceBattle]))',box));
+ assert.deepEqual(rows,[['元素風暴',false],['撲襲',true]]);
+});
+
 console.log(`\n${count} keyword regression checks passed`);

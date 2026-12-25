@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.16.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.17.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -36,6 +36,15 @@ const APP_SHELL = [
   "./data/spectre_squad.js",
   "./data/tempestus_aquilons.js",
   "./data/scout_squad.js",
+  "./data/wolf_scouts.js",
+  "./assets/wolf_scouts/fenrisian-wolf.webp",
+  "./assets/wolf_scouts/pack-leader.webp",
+  "./assets/wolf_scouts/fangbearer.webp",
+  "./assets/wolf_scouts/frosteye.webp",
+  "./assets/wolf_scouts/gunner.webp",
+  "./assets/wolf_scouts/trapmaster.webp",
+  "./assets/wolf_scouts/rune-priest-skjald.webp",
+  "./assets/wolf_scouts/hunter.webp",
   "./assets/scout_squad/sergeant.webp",
   "./assets/scout_squad/heavy-gunner.webp",
   "./assets/scout_squad/hunter.webp",
