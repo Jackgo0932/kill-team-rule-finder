@@ -1191,3 +1191,4 @@ button.battle-equipment-keyword.term-link:hover,button.battle-equipment-keyword.
 .sync-code{margin:12px 0 0}
 .sync-code b{font-size:28px;letter-spacing:.14em;font-variant-numeric:tabular-nums}
 .sync-notice{margin:8px 0 0;padding:9px 11px;border:1px solid var(--accent);border-radius:9px;font-size:13px}
+.mission-pick{margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}

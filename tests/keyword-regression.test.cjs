@@ -447,7 +447,7 @@ check('random match mission respects the chosen killzones and Crit Op group',()=
  const sandbox={window:{},Math:Object.create(Math),confirm:()=>true,localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}}};
  vm.createContext(sandbox);
  for(const f of ['approved_ops','mission_ops','ops_maps'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..','data',f+'.js'),'utf8'),sandbox);
- vm.runInContext('var OPS_MAPS=window.KT_OPS_MAPS,CRIT_OPS=window.KT_CRIT_OPS,APPROVED_OPS=window.KT_APPROVED_OPS,MISSION_KEY="k",matchMission=null,battleDraft=null;function ensureMatchTracker(){return {tp:1,log:[]}}function refreshMatchMission(){}function syncPush(){}'+['ensureMatchMission','saveMatchMission','drawOther','missionSummary','drawMatchMission','toggleMissionZone','setMissionGroup'].map(functionSource).join('\n'),sandbox);
+ vm.runInContext('var OPS_MAPS=window.KT_OPS_MAPS,CRIT_OPS=window.KT_CRIT_OPS,APPROVED_OPS=window.KT_APPROVED_OPS,MISSION_KEY="k",matchMission=null,battleDraft=null;function ensureMatchTracker(){return {tp:1,log:[]}}function refreshMatchMission(){}function syncPush(){}'+['ensureMatchMission','saveMatchMission','drawOther','missionSummary','confirmMissionChange','pickMatchMission','drawMatchMission','toggleMissionZone','setMissionGroup'].map(functionSource).join('\n'),sandbox);
  const run=code=>vm.runInContext(code,sandbox),state=()=>JSON.parse(store.k);
  const groups=JSON.parse(run('JSON.stringify(APPROVED_OPS.critGroups)'));
  assert.deepEqual(groups.flat().sort(),JSON.parse(run('JSON.stringify(CRIT_OPS.map(x=>x[0]))')).sort());
@@ -471,6 +471,13 @@ check('random match mission respects the chosen killzones and Crit Op group',()=
  const crit=state().crit;
  run('drawMatchMission("map")');assert.equal(state().crit,crit);assert.notEqual(state().map,kept.map);
  assert.match(run('missionSummary()'),/沃爾庫斯殺戮區 地圖 [1-6] · /);
+ // Picking by hand ignores the draw limits (still Volkus / group 2 here) and changes one part at a time.
+ run(`pickMatchMission("map","tomb-world:3")`);assert.deepEqual([state().zone,state().map,state().crit],['tomb-world',3,crit]);
+ run(`pickMatchMission("crit","${groups[0][0]}")`);assert.deepEqual([state().zone,state().crit],['tomb-world',groups[0][0]]);
+ run('var asked=0;ensureMatchTracker=()=>({tp:2,log:[1]});confirm=()=>{asked++;return false};pickMatchMission("map","volkus:0");pickMatchMission("crit","");drawMatchMission("all")');
+ assert.deepEqual([run('asked'),state().zone,state().crit],[3,'tomb-world',groups[0][0]],'a refused change keeps the choice');
+ run('confirm=()=>true;pickMatchMission("map","")');assert.deepEqual([state().zone,state().map,state().crit],[null,null,groups[0][0]]);
+ run('pickMatchMission("map","nowhere:9");pickMatchMission("crit","nope")');assert.deepEqual([state().zone,state().crit],[null,null]);
  store.k='{"zones":["gone"],"zone":"gone","map":9,"crit":"gone","group":7}';run('matchMission=null');
  assert.equal(run('missionSummary()'),'','stale saved data is discarded');
 });
