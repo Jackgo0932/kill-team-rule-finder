@@ -1,4 +1,4 @@
-const CACHE = "kt-rule-finder-2.15.0-approved-ops-2026-local";
+const CACHE = "kt-rule-finder-2.16.0-approved-ops-2026-local";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -35,6 +35,13 @@ const APP_SHELL = [
   "./data/nobz_mob.js",
   "./data/spectre_squad.js",
   "./data/tempestus_aquilons.js",
+  "./data/scout_squad.js",
+  "./assets/scout_squad/sergeant.webp",
+  "./assets/scout_squad/heavy-gunner.webp",
+  "./assets/scout_squad/hunter.webp",
+  "./assets/scout_squad/sniper.webp",
+  "./assets/scout_squad/tracker.webp",
+  "./assets/scout_squad/warrior.webp",
   "./assets/tempestus_aquilons/tempestor.webp",
   "./assets/tempestus_aquilons/servo-sentry.webp",
   "./assets/tempestus_aquilons/grenadier.webp",
